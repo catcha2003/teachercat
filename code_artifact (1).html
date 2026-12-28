@@ -1,0 +1,2731 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ตะลุยโลกค่าของเงินไทย - บทเรียนโต้ตอบจับการเคลื่อนไหว</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- MediaPipe Hands for Real-Time Hand Tracking & Fist Gesture Detection -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+
+  <!-- QR Code Generator for Mobile Play -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+  <!-- Kid-friendly Thai Fonts: Mali & Prompt -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Mali:wght@500;600;700&family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --font-kid: 'Mali', 'Prompt', sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      font-family: var(--font-kid);
+      background: linear-gradient(180deg, #e0f2fe 0%, #fef9c3 55%, #dcfce7 100%);
+      min-height: 100vh;
+      overflow-x: hidden;
+      color: #1e293b;
+    }
+
+    /* Chunky 3D squishy game buttons */
+    .btn-3d {
+      transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.14s ease, filter 0.15s ease;
+      box-shadow: 0 6px 0 rgba(15, 23, 42, 0.18), 0 10px 20px rgba(15, 23, 42, 0.08);
+    }
+    .btn-3d:hover {
+      transform: translateY(-2px) scale(1.02);
+    }
+    .btn-3d:active {
+      transform: translateY(4px) scale(0.98);
+      box-shadow: 0 2px 0 rgba(15, 23, 42, 0.18), 0 4px 8px rgba(15, 23, 42, 0.08);
+    }
+
+    /* Hand Sensor Interactive Target Styling */
+    .motion-target {
+      position: relative;
+      overflow: hidden;
+      cursor: pointer;
+    }
+    .motion-target.hand-hover {
+      box-shadow: 0 0 0 5px #38bdf8, 0 0 26px rgba(56, 189, 248, 0.85) !important;
+      transform: scale(1.04) !important;
+      z-index: 30;
+    }
+    .motion-target.hand-fist-hold {
+      box-shadow: 0 0 0 6px #facc15, 0 0 32px rgba(250, 204, 21, 0.95) !important;
+      transform: scale(0.97) !important;
+      z-index: 31;
+    }
+    .motion-target.motion-triggered {
+      animation: popTrigger 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    @keyframes popTrigger {
+      0% { transform: scale(1); }
+      40% { transform: scale(1.1); box-shadow: 0 0 0 8px #4ade80, 0 0 32px rgba(74, 222, 128, 0.9); }
+      100% { transform: scale(1); }
+    }
+
+    /* Virtual Hand Cursor */
+    #handCursor {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 68px;
+      height: 68px;
+      margin-left: -34px;
+      margin-top: -34px;
+      pointer-events: none;
+      z-index: 70;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.08s ease-out;
+    }
+    #handCursorRing {
+      position: absolute;
+      inset: 0;
+      border-radius: 9999px;
+      border: 4px solid #38bdf8;
+      background: rgba(255, 255, 255, 0.82);
+      box-shadow: 0 6px 20px rgba(14, 165, 233, 0.45);
+      transition: all 0.12s ease;
+    }
+    #handCursor.is-fist #handCursorRing {
+      border-color: #f59e0b;
+      background: rgba(254, 240, 138, 0.95);
+      transform: scale(0.84);
+      box-shadow: 0 0 0 6px rgba(250, 204, 21, 0.45), 0 8px 22px rgba(245, 158, 11, 0.55);
+    }
+    #handCursor.is-clicked #handCursorRing {
+      border-color: #22c55e;
+      background: rgba(187, 247, 208, 0.96);
+      transform: scale(1.18);
+      box-shadow: 0 0 0 10px rgba(74, 222, 128, 0.5);
+    }
+    #handCursorEmoji {
+      position: relative;
+      z-index: 2;
+      font-size: 32px;
+      line-height: 1;
+      filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.15));
+    }
+
+    /* Mascot & element animations */
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-8px) rotate(1.5deg); }
+    }
+    .animate-float {
+      animation: floatSlow 3.2s ease-in-out infinite;
+    }
+
+    @keyframes bounceJoy {
+      0%, 100% { transform: translateY(0) scale(1); }
+      35% { transform: translateY(-16px) scale(1.08); }
+      65% { transform: translateY(-4px) scale(0.96); }
+    }
+    .animate-joy {
+      animation: bounceJoy 0.65s ease-in-out;
+    }
+
+    @keyframes wobbleNo {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-10px) rotate(-3deg); }
+      40% { transform: translateX(10px) rotate(3deg); }
+      60% { transform: translateX(-6px) rotate(-2deg); }
+      80% { transform: translateX(6px) rotate(2deg); }
+    }
+    .animate-wobble {
+      animation: wobbleNo 0.45s ease-in-out;
+    }
+
+    @keyframes bubbleBob {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-14px); }
+    }
+    .bubble-bob {
+      animation: bubbleBob 2.8s ease-in-out infinite;
+    }
+
+    /* Fullscreen sparkle canvas for live hand trails */
+    #motionSparkleCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      pointer-events: none;
+      z-index: 45;
+    }
+
+    /* Confetti canvas */
+    #confettiCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      pointer-events: none;
+      z-index: 60;
+    }
+
+    /* Small Separate Camera Widget (PiP) */
+    #cameraVideo {
+      transform: scaleX(-1); /* Mirror so right hand moves right */
+      object-fit: cover;
+    }
+    #handOverlayCanvas {
+      pointer-events: none;
+    }
+
+    /* Card glass background */
+    .glass-card {
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(8px);
+    }
+
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #93c5fd;
+      border-radius: 9999px;
+    }
+
+    /* Desktop Fit-to-Screen Layout (No Vertical Scroll on PC/Laptop) */
+    @media (min-width: 1024px) {
+      html, body {
+        height: 100vh;
+        overflow: hidden;
+      }
+      #appShell {
+        height: 100vh;
+        max-height: 100vh;
+        overflow: hidden;
+      }
+      #mainStage {
+        min-height: 0;
+        overflow: hidden;
+        justify-content: center;
+      }
+      #stageFitWrapper {
+        width: 100%;
+        transform-origin: top center;
+        will-change: transform;
+      }
+    }
+  </style>
+</head>
+<body class="relative">
+
+  <!-- Virtual Hand Cursor (Moves with child's open palm, clicks when making a fist!) -->
+  <div id="handCursor" aria-hidden="true">
+    <div id="handCursorRing"></div>
+    <span id="handCursorEmoji">🖐️</span>
+  </div>
+
+  <!-- Live Hand Trail Sparkles Canvas -->
+  <canvas id="motionSparkleCanvas"></canvas>
+
+  <!-- Celebration Confetti Canvas -->
+  <canvas id="confettiCanvas"></canvas>
+
+  <!-- Main App Wrapper -->
+  <div id="appShell" class="relative z-10 min-h-screen flex flex-col max-w-6xl xl:max-w-7xl mx-auto px-3 sm:px-5 pb-6 lg:pb-2">
+
+    <!-- Top Navigation & Sensor HUD -->
+    <header class="sticky top-2 lg:static z-40 mt-2 mb-3 lg:mt-1.5 lg:mb-2 glass-card border-2 border-white/80 rounded-2xl lg:rounded-3xl shadow-lg px-3 sm:px-4 py-2 lg:py-1.5 flex flex-wrap items-center justify-between gap-2 shrink-0">
+      <!-- Left: Home & Title -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <button id="btnHome" onclick="navigateTo('home')" class="motion-target btn-3d bg-amber-400 hover:bg-amber-300 text-amber-950 font-bold px-3 py-1.5 rounded-2xl flex items-center gap-1.5 text-sm sm:text-base border-2 border-amber-200">
+          <span class="text-lg">🏠</span>
+          <span class="hidden sm:inline">หน้าแรก</span>
+        </button>
+        <div class="leading-tight">
+          <h1 class="font-bold text-base sm:text-lg text-sky-900">💰 ค่าของเงินไทย</h1>
+          <p id="headerSubtitle" class="text-[11px] text-sky-700 font-medium hidden md:block">บทเรียนโต้ตอบจับเซ็นเซอร์มือ (5–6 ปี)</p>
+        </div>
+      </div>
+
+      <!-- Center/Right: Stars + Audio + Motion Sensor Controls -->
+      <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <!-- Star Counter -->
+        <div class="bg-yellow-100 border-2 border-yellow-300 rounded-2xl px-2.5 py-1 flex items-center gap-1.5 font-bold text-amber-800 text-sm shadow-inner" title="ดาวสะสมของหนู">
+          <span>⭐</span>
+          <span id="starCountDisplay">0</span>
+          <span class="text-xs text-amber-700 hidden sm:inline">/ 12</span>
+        </div>
+
+        <!-- Repeat Voice Button -->
+        <button onclick="repeatNarration()" class="motion-target btn-3d bg-sky-100 hover:bg-sky-200 text-sky-900 border-2 border-sky-300 rounded-2xl px-2.5 py-1 flex items-center gap-1 text-xs sm:text-sm font-bold" title="ฟังเสียงซ้ำ">
+          <span>🗣️</span>
+          <span class="hidden md:inline">ฟังซ้ำ</span>
+        </button>
+
+        <!-- Sound Toggle -->
+        <button id="btnToggleSound" onclick="toggleSound()" class="motion-target btn-3d bg-emerald-100 hover:bg-emerald-200 text-emerald-900 border-2 border-emerald-300 rounded-2xl px-2.5 py-1 flex items-center gap-1 text-xs sm:text-sm font-bold" title="เปิด/ปิดเสียง">
+          <span id="soundIcon">🔊</span>
+        </button>
+
+        <!-- Mobile QR Code Button -->
+        <button onclick="openQrModal()" class="motion-target btn-3d bg-indigo-100 hover:bg-indigo-200 text-indigo-900 border-2 border-indigo-300 rounded-2xl px-2.5 py-1 flex items-center gap-1 text-xs sm:text-sm font-bold" title="สร้าง QR Code สแกนเล่นบนมือถือ">
+          <span>📱</span>
+          <span class="hidden md:inline">QR มือถือ</span>
+        </button>
+
+        <!-- Hand Sensor Toggle -->
+        <button id="btnToggleCamera" onclick="toggleMotionCamera()" class="btn-3d bg-gradient-to-r from-violet-500 to-fuchsia-500 hover:from-violet-400 hover:to-fuchsia-400 text-white border-2 border-violet-200 rounded-2xl px-3 sm:px-4 py-1.5 flex items-center gap-1.5 text-xs sm:text-sm font-bold">
+          <span id="cameraBtnIcon" class="text-base">🖐️</span>
+          <span id="cameraBtnText">เปิดเซ็นเซอร์มือ</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Hand Sensor Control Strip (Visible when camera is active) -->
+    <div id="motionControlBar" class="hidden mb-2 glass-card border-2 border-fuchsia-300 rounded-2xl px-3 py-1.5 shadow-md flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="inline-flex h-3 w-3 rounded-full bg-emerald-500 animate-ping"></span>
+        <span class="font-bold text-fuchsia-900">เซ็นเซอร์มือทำงานอยู่!</span>
+        <span id="handGestureBadge" class="bg-sky-100 text-sky-900 font-bold px-2.5 py-0.5 rounded-full border border-sky-300">
+          🔍 ยกมือขึ้นหน้ากล้อง
+        </span>
+        <span class="text-slate-600 hidden md:inline">แบมือ 🖐️ เลื่อนชี้ • กำมือ ✊ เพื่อกดเลือก!</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+        <label class="flex items-center gap-1.5 font-semibold text-slate-700">
+          <span>ความไวกำมือ:</span>
+          <select id="sensitivitySelect" onchange="updateSensitivity(this.value)" class="bg-white border-2 border-fuchsia-200 rounded-xl px-2 py-0.5 font-bold text-fuchsia-800 outline-none">
+            <option value="high">กดไว (ทันที)</option>
+            <option value="medium" selected>พอดี (แนะนำ)</option>
+            <option value="low">กำค้างนิดนึง</option>
+          </select>
+        </label>
+        <button onclick="toggleCameraCorner()" id="btnCamCorner" class="bg-fuchsia-100 hover:bg-fuchsia-200 text-fuchsia-800 font-bold px-2.5 py-1 rounded-xl border border-fuchsia-300">
+          ↔️ ย้ายมุมกล้อง (ขวา)
+        </button>
+      </div>
+    </div>
+
+    <!-- Separate Small Camera Window (PiP) with Hand Skeleton Overlay -->
+    <div id="cameraPipBox" class="hidden fixed bottom-3 right-3 z-50 w-44 sm:w-56 rounded-2xl overflow-hidden border-4 border-fuchsia-400 shadow-2xl bg-slate-900 transition-all duration-300">
+      <!-- Mini Header -->
+      <div class="bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white px-2.5 py-1 flex items-center justify-between text-[11px] font-bold">
+        <span class="flex items-center gap-1">📷 กล้องจับมือ</span>
+        <div class="flex items-center gap-1">
+          <button onclick="toggleCameraCorner()" class="bg-white/20 hover:bg-white/30 rounded px-1.5 py-0.5" title="ย้ายซ้าย/ขวา">↔️</button>
+          <button onclick="toggleCameraSize()" id="btnCamSize" class="bg-white/20 hover:bg-white/30 rounded px-1.5 py-0.5" title="ย่อ/ขยายกล้องเล็ก">🔍</button>
+        </div>
+      </div>
+      <!-- Video + Hand Skeleton Canvas Container -->
+      <div class="relative w-full aspect-[4/3] bg-slate-950">
+        <video id="cameraVideo" autoplay playsinline muted class="w-full h-full"></video>
+        <canvas id="handOverlayCanvas" width="320" height="240" class="absolute inset-0 w-full h-full"></canvas>
+        <!-- Live Gesture Pill -->
+        <div id="pipGestureLabel" class="absolute bottom-1.5 left-1.5 right-1.5 text-[11px] text-center bg-black/65 text-white rounded-xl py-0.5 px-2 font-bold backdrop-blur-sm">
+          🖐️ แบมือชี้ • ✊ กำมือเลือก
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Dynamic Stage Container -->
+    <main id="mainStage" class="flex-1 flex flex-col">
+      <!-- Views are rendered dynamically here -->
+    </main>
+
+  </div>
+
+  <!-- Custom Non-Blocking Message Toast / Modal -->
+  <div id="toastBox" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 transform -translate-y-4">
+    <div id="toastInner" class="bg-slate-900/90 text-white font-bold px-5 py-3 rounded-2xl shadow-xl border-2 border-white/30 text-sm sm:text-base text-center max-w-md">
+    </div>
+  </div>
+
+  <!-- Celebration Modal -->
+  <div id="celebrationModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white border-4 border-yellow-300 rounded-[2rem] shadow-2xl max-w-md w-full p-6 sm:p-8 text-center relative animate-joy">
+      <div class="text-6xl mb-2" id="celebEmoji">🏆</div>
+      <h2 class="text-2xl sm:text-3xl font-bold text-amber-600 mb-2" id="celebTitle">เก่งมากๆ เลยจ้า!</h2>
+      <p class="text-slate-700 text-base sm:text-lg mb-4" id="celebMsg">หนูผ่านด่านนี้เรียบร้อยแล้ว!</p>
+      <div id="celebStars" class="text-4xl tracking-widest mb-6">⭐⭐⭐</div>
+      <div class="flex flex-col sm:flex-row gap-3 justify-center">
+        <button onclick="closeCelebration('home')" class="motion-target btn-3d bg-sky-400 hover:bg-sky-300 text-white font-bold py-3 px-6 rounded-2xl text-lg border-2 border-sky-200">
+          🗺️ กลับแผนที่
+        </button>
+        <button id="btnCelebNext" onclick="closeCelebration('next')" class="motion-target btn-3d bg-emerald-500 hover:bg-emerald-400 text-white font-bold py-3 px-6 rounded-2xl text-lg border-2 border-emerald-200">
+          ด่านต่อไป ➡️
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile QR Code Modal -->
+  <div id="qrModal" class="hidden fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target === this) closeQrModal()">
+    <div class="bg-white border-4 border-indigo-300 rounded-[2rem] shadow-2xl max-w-md w-full p-5 sm:p-6 text-center relative max-h-[92vh] overflow-y-auto">
+      <button onclick="closeQrModal()" class="absolute top-3.5 right-3.5 w-9 h-9 rounded-full bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-600 font-bold flex items-center justify-center border border-slate-200" title="ปิดหน้าต่าง">
+        ✕
+      </button>
+
+      <div class="inline-block bg-indigo-100 text-indigo-800 text-xs font-bold px-3 py-1 rounded-full border border-indigo-200 mb-2">
+        📱 เล่นเกมบนมือถือ / แท็บเล็ต
+      </div>
+      <h2 class="text-xl sm:text-2xl font-bold text-indigo-950 mb-1">QR Code สแกนเล่นเกม</h2>
+      <p id="qrStatusText" class="text-xs sm:text-sm text-slate-600 mb-3">
+        สแกนด้วยกล้องมือถือเพื่อเปิดบทเรียน "ค่าของเงินไทย" ได้เลย!
+      </p>
+
+      <!-- QR Display Frame -->
+      <div class="bg-gradient-to-br from-indigo-50 to-sky-50 border-3 border-indigo-200 rounded-3xl p-4 mb-3 flex flex-col items-center justify-center min-h-[228px]">
+        <div id="qrCodeContainer" class="bg-white p-3 rounded-2xl shadow-md border-2 border-indigo-100 flex items-center justify-center min-w-[196px] min-h-[196px]">
+          <span class="text-xs text-slate-400 font-medium px-3">วางลิงก์เว็บด้านล่างเพื่อสร้าง QR Code</span>
+        </div>
+        <p id="qrCaption" class="text-[11px] text-indigo-700 font-bold mt-2 break-all max-w-full"></p>
+      </div>
+
+      <!-- URL Input for Custom/Hosted Link -->
+      <div class="text-left mb-3">
+        <label for="qrUrlInput" class="block text-xs font-bold text-slate-700 mb-1">
+          🔗 ลิงก์เกมสำหรับสร้าง QR Code:
+        </label>
+        <div class="flex gap-1.5">
+          <input id="qrUrlInput" type="url" placeholder="วางลิงก์ที่แชร์ เช่น https://..." oninput="scheduleQrUpdate()"
+            class="flex-1 bg-slate-50 border-2 border-indigo-200 focus:border-indigo-500 rounded-xl px-3 py-2 text-xs sm:text-sm text-slate-800 outline-none" />
+          <button onclick="generateQrFromInput()" class="btn-3d bg-indigo-500 hover:bg-indigo-400 text-white font-bold px-3.5 py-2 rounded-xl text-xs sm:text-sm shrink-0">
+            สร้าง QR
+          </button>
+        </div>
+      </div>
+
+      <!-- Quick Action Buttons -->
+      <div class="grid grid-cols-2 gap-2 mb-3">
+        <button id="btnDownloadQr" onclick="downloadQrPng()" class="btn-3d bg-emerald-500 hover:bg-emerald-400 text-white font-bold py-2 px-3 rounded-2xl text-xs sm:text-sm border-2 border-emerald-200 disabled:opacity-40">
+          💾 บันทึกรูป QR
+        </button>
+        <button onclick="copyQrUrl()" class="btn-3d bg-sky-100 hover:bg-sky-200 text-sky-900 font-bold py-2 px-3 rounded-2xl text-xs sm:text-sm border-2 border-sky-300">
+          📋 คัดลอกลิงก์
+        </button>
+      </div>
+
+      <!-- Helper Note for Preview/Local Mode -->
+      <div id="qrPreviewHint" class="hidden bg-amber-50 border-2 border-amber-200 rounded-2xl p-3 text-left text-[11px] sm:text-xs text-amber-900 space-y-1.5">
+        <p class="font-bold">💡 วิธีทำลิงก์ให้มือถือสแกนเปิดได้จริง (ฟรีใน 1 นาที):</p>
+        <p>1. กดปุ่ม <b>แชร์ (Share)</b> ด้านบนของหน้าเว็บนี้ หรือกดปุ่มด้านล่างเพื่อดาวน์โหลดไฟล์เกมไปลากวางที่เว็บฟรี เช่น <b>app.netlify.com/drop</b> หรือ <b>tiiny.host</b></p>
+        <p>2. นำลิงก์ <b>https://...</b> ที่ได้มาวางในช่องด้านบน แล้วกด <b>สร้าง QR</b> หรือบันทึกรูป QR ไปให้เด็กๆ สแกนได้เลย!</p>
+        <button onclick="downloadGameHtml()" class="w-full mt-1 bg-amber-400 hover:bg-amber-300 text-amber-950 font-bold py-1.5 px-3 rounded-xl border border-amber-500/40 transition-colors">
+          📥 ดาวน์โหลดไฟล์เกม (.html)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================================
+       1. CURRICULUM DATA (THAI COINS, BANKNOTES, SHOPPING & CHANGE SCENARIOS)
+       ========================================================================= */
+
+    const COINS_DATA = [
+      {
+        value: 1,
+        name: 'เหรียญ 1 บาท',
+        sizePx: 70,
+        colorLabel: 'สีเงิน ขนาดเล็กที่สุด',
+        colorClass: 'bg-slate-100 text-slate-700 border-slate-300',
+        desc: 'เหรียญหนึ่งบาท มีสีเงินเงาๆ ขนาดเล็กที่สุดในบรรดาเหรียญบาท มีค่าเท่ากับ 1 บาทจ้า',
+        visualDots: 1
+      },
+      {
+        value: 2,
+        name: 'เหรียญ 2 บาท',
+        sizePx: 82,
+        colorLabel: 'สีทองอร่ามทั้งเหรียญ',
+        colorClass: 'bg-yellow-100 text-amber-800 border-amber-300',
+        desc: 'เหรียญสองบาท มีสีทองเหลืองอร่ามทั้งเหรียญ ใหญ่กว่าเหรียญหนึ่งบาท มีค่าเท่ากับเหรียญหนึ่งบาท 2 เหรียญจ้า',
+        visualDots: 2
+      },
+      {
+        value: 5,
+        name: 'เหรียญ 5 บาท',
+        sizePx: 94,
+        colorLabel: 'สีเงิน ด้านในมีขอบเหลี่ยม',
+        colorClass: 'bg-sky-100 text-sky-800 border-sky-300',
+        desc: 'เหรียญห้าบาท มีสีเงินและมีขอบด้านในเป็นรูปเหลี่ยมๆ หนาและหนักขึ้น มีค่าเท่ากับเหรียญหนึ่งบาท 5 เหรียญเลยนะ',
+        visualDots: 5
+      },
+      {
+        value: 10,
+        name: 'เหรียญ 10 บาท',
+        sizePx: 106,
+        colorLabel: 'สองสี! ขอบเงิน ตรงกลางสีทอง',
+        colorClass: 'bg-amber-100 text-amber-900 border-amber-400',
+        desc: 'เหรียญสิบบาท พิเศษมากเพราะมีสองสี ขอบด้านนอกสีเงิน ตรงกลางสีทอง และใหญ่ที่สุด มีค่าเท่ากับเหรียญหนึ่งบาทตั้ง 10 เหรียญ!',
+        visualDots: 10
+      }
+    ];
+
+    const BANKNOTES_DATA = [
+      {
+        value: 20,
+        name: 'ธนบัตร 20 บาท',
+        thaiNum: '๒๐',
+        colorName: 'สีเขียว',
+        bgHex: '#22c55e',
+        lightHex: '#dcfce7',
+        darkHex: '#14532d',
+        badgeClass: 'bg-green-100 text-green-800 border-green-300',
+        desc: 'ธนบัตรยี่สิบบาท มีสีเขียวสดใสเหมือนใบไม้ มีเลข 20 ตัวใหญ่ๆ ใช้ซื้อขนมหรือน้ำผลไม้ได้สบายเลยจ้า'
+      },
+      {
+        value: 50,
+        name: 'ธนบัตร 50 บาท',
+        thaiNum: '๕๐',
+        colorName: 'สีฟ้า',
+        bgHex: '#0ea5e9',
+        lightHex: '#e0f2fe',
+        darkHex: '#0c4a6e',
+        badgeClass: 'bg-sky-100 text-sky-800 border-sky-300',
+        desc: 'ธนบัตรห้าสิบบาท มีสีฟ้าสวยเหมือนท้องฟ้า มีเลข 50 อยู่ตรงกลาง มีค่ามากกว่าแบงก์ยี่สิบนะจ๊ะ'
+      },
+      {
+        value: 100,
+        name: 'ธนบัตร 100 บาท',
+        thaiNum: '๑๐๐',
+        colorName: 'สีแดง',
+        bgHex: '#ef4444',
+        lightHex: '#fee2e2',
+        darkHex: '#7f1d1d',
+        badgeClass: 'bg-rose-100 text-rose-800 border-rose-300',
+        desc: 'ธนบัตรหนึ่งร้อยบาท มีสีแดงสดเหมือนลูกแอปเปิ้ล มีเลข 1 และเลข 0 สองตัว ซื้อของเล่นหรือหนังสือนิทานได้เลย!'
+      },
+      {
+        value: 500,
+        name: 'ธนบัตร 500 บาท',
+        thaiNum: '๕๐๐',
+        colorName: 'สีม่วง',
+        bgHex: '#a855f7',
+        lightHex: '#f3e8ff',
+        darkHex: '#581c87',
+        badgeClass: 'bg-purple-100 text-purple-800 border-purple-300',
+        desc: 'ธนบัตรห้าร้อยบาท มีสีม่วงสวยงามเหมือนพวงองุ่น มีเลข 500 ใช้ซื้อของชิ้นใหญ่ขึ้นได้หลายอย่างเลยจ้า'
+      },
+      {
+        value: 1000,
+        name: 'ธนบัตร 1,000 บาท',
+        thaiNum: '๑,๐๐๐',
+        colorName: 'สีเทาน้ำตาล',
+        bgHex: '#78716c',
+        lightHex: '#f5f5f4',
+        darkHex: '#292524',
+        badgeClass: 'bg-stone-200 text-stone-800 border-stone-400',
+        desc: 'ธนบัตรหนึ่งพันบาท มีสีเทาอมน้ำตาล เป็นธนบัตรที่มีค่ามากที่สุดในประเทศไทย มีเลข 1 กับเลข 0 ตั้งสามตัวแหนะ!'
+      }
+    ];
+
+    const EXACT_SHOP_ITEMS = [
+      {
+        name: 'ลูกอมสายรุ้ง',
+        emoji: '🍭',
+        price: 7,
+        tip: 'ลองใช้เหรียญ 5 บาท กับเหรียญ 2 บาท (5 + 2 = 7) ดูสิ!',
+        availableMoney: [1, 2, 5, 10]
+      },
+      {
+        name: 'ไอศกรีมโคน',
+        emoji: '🍦',
+        price: 15,
+        tip: 'ลองใช้เหรียญ 10 บาท กับเหรียญ 5 บาท (10 + 5 = 15) นะจ๊ะ!',
+        availableMoney: [1, 2, 5, 10, 20]
+      },
+      {
+        name: 'นมกล่องรสหวาน',
+        emoji: '🥛',
+        price: 22,
+        tip: 'ใช้แบงก์ 20 บาท สีเขียว บวกกับเหรียญ 2 บาท สีทอง!',
+        availableMoney: [1, 2, 5, 10, 20]
+      },
+      {
+        name: 'ตุ๊กตาหมีน้อย',
+        emoji: '🧸',
+        price: 60,
+        tip: 'ใช้แบงก์ 50 บาท สีฟ้า บวกกับเหรียญ 10 บาท สองสี!',
+        availableMoney: [5, 10, 20, 50]
+      }
+    ];
+
+    const CHANGE_SCENARIOS = [
+      {
+        item: 'โดนัทช็อกโกแลต',
+        emoji: '🍩',
+        price: 6,
+        paidType: 'coin',
+        paidValue: 10,
+        correctChange: 4,
+        visualUnit: 1,
+        explanation: 'จ่าย 10 บาท ลบราคา 6 บาท เหลือเงินทอน 4 บาทจ้า!',
+        choices: [
+          { amount: 2, money: [{ type: 'coin', value: 2 }] },
+          { amount: 4, money: [{ type: 'coin', value: 2 }, { type: 'coin', value: 2 }] },
+          { amount: 5, money: [{ type: 'coin', value: 5 }] }
+        ]
+      },
+      {
+        item: 'น้ำส้มคั้นสด',
+        emoji: '🧃',
+        price: 15,
+        paidType: 'note',
+        paidValue: 20,
+        correctChange: 5,
+        visualUnit: 5,
+        explanation: 'จ่ายแบงก์ 20 บาท ลบราคา 15 บาท เหลือเงินทอน 5 บาทพอดี!',
+        choices: [
+          { amount: 5, money: [{ type: 'coin', value: 5 }] },
+          { amount: 10, money: [{ type: 'coin', value: 10 }] },
+          { amount: 2, money: [{ type: 'coin', value: 2 }] }
+        ]
+      },
+      {
+        item: 'สมุดระบายสี',
+        emoji: '🎨',
+        price: 30,
+        paidType: 'note',
+        paidValue: 50,
+        correctChange: 20,
+        visualUnit: 10,
+        explanation: 'จ่ายแบงก์ 50 บาท ลบราคา 30 บาท เหลือเงินทอน 20 บาท สีเขียว!',
+        choices: [
+          { amount: 10, money: [{ type: 'coin', value: 10 }] },
+          { amount: 20, money: [{ type: 'note', value: 20 }] },
+          { amount: 30, money: [{ type: 'note', value: 20 }, { type: 'coin', value: 10 }] }
+        ]
+      },
+      {
+        item: 'รถของเล่นสุดเท่',
+        emoji: '🚗',
+        price: 50,
+        paidType: 'note',
+        paidValue: 100,
+        correctChange: 50,
+        visualUnit: 10,
+        explanation: 'จ่ายแบงก์ 100 บาท ลบราคา 50 บาท เหลือเงินทอนแบงก์ 50 บาท สีฟ้า!',
+        choices: [
+          { amount: 20, money: [{ type: 'note', value: 20 }] },
+          { amount: 50, money: [{ type: 'note', value: 50 }] },
+          { amount: 40, money: [{ type: 'note', value: 20 }, { type: 'note', value: 20 }] }
+        ]
+      }
+    ];
+
+    /* =========================================================================
+       2. GLOBAL APPLICATION STATE
+       ========================================================================= */
+
+    const state = {
+      currentView: 'home',
+      stars: { coins: 0, notes: 0, catch: 0, shop: 0 },
+      soundEnabled: true,
+      lastSpokenText: '',
+      nextStationAfterCeleb: 'home',
+      // Station 1: Coins
+      coinMode: 'explore',
+      selectedCoin: 1,
+      exploredCoins: new Set([1]),
+      coinQuizQuestions: [],
+      coinQuizIdx: 0,
+      // Station 2: Banknotes
+      noteMode: 'explore',
+      selectedNote: 20,
+      exploredNotes: new Set([20]),
+      noteQuizQuestions: [],
+      noteQuizIdx: 0,
+      // Station 3: Catch Game
+      catchScore: 0,
+      catchTargetCount: 5,
+      catchLocked: false,
+      catchCurrentTarget: null,
+      catchBubbles: [],
+      // Station 4: Market Shop
+      shopMode: 'exact',
+      exactIdx: 0,
+      trayMoney: [],
+      changeIdx: 0,
+      changeLocked: false
+    };
+
+    /* =========================================================================
+       3. AUDIO SYNTHESIS (SFX) & THAI VOICE NARRATION
+       ========================================================================= */
+
+    let audioCtx = null;
+    function getAudioCtx() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) audioCtx = new AudioContextClass();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function playSFX(type) {
+      if (!state.soundEnabled) return;
+      try {
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        const playTone = (freq, start, dur, wave = 'sine', vol = 0.16, endFreq = null) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = wave;
+          osc.frequency.setValueAtTime(freq, start);
+          if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, start + dur);
+          gain.gain.setValueAtTime(vol, start);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(start);
+          osc.stop(start + dur);
+        };
+
+        if (type === 'pop') {
+          playTone(520, now, 0.09, 'sine', 0.15, 780);
+        } else if (type === 'coin') {
+          playTone(1046, now, 0.12, 'triangle', 0.16);
+          playTone(1568, now + 0.08, 0.22, 'sine', 0.15);
+        } else if (type === 'paper') {
+          playTone(320, now, 0.08, 'triangle', 0.12, 460);
+          playTone(460, now + 0.05, 0.1, 'sine', 0.1, 380);
+        } else if (type === 'success') {
+          playTone(523.25, now, 0.14, 'triangle', 0.18);
+          playTone(659.25, now + 0.11, 0.14, 'triangle', 0.18);
+          playTone(783.99, now + 0.22, 0.28, 'sine', 0.2);
+        } else if (type === 'oops') {
+          playTone(310, now, 0.15, 'sawtooth', 0.09, 220);
+          playTone(230, now + 0.14, 0.2, 'sawtooth', 0.08, 175);
+        } else if (type === 'fanfare') {
+          const notes = [523.25, 659.25, 783.99, 1046.5];
+          notes.forEach((f, i) => playTone(f, now + i * 0.12, 0.28, 'triangle', 0.18));
+        }
+      } catch (e) {
+        // Ignore audio errors when blocked by autoplay policy
+      }
+    }
+
+    function speakThai(text) {
+      if (!text) return;
+      state.lastSpokenText = text;
+      if (!state.soundEnabled || !('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'th-TH';
+        utter.rate = 0.94;
+        utter.pitch = 1.1;
+        const voices = window.speechSynthesis.getVoices();
+        const thaiVoice = voices.find(v => v.lang && v.lang.toLowerCase().includes('th'));
+        if (thaiVoice) utter.voice = thaiVoice;
+        window.speechSynthesis.speak(utter);
+      } catch (e) {
+        // Fallback silently if speech synthesis unavailable
+      }
+    }
+
+    function repeatNarration() {
+      playSFX('pop');
+      if (state.lastSpokenText) {
+        speakThai(state.lastSpokenText);
+      }
+    }
+
+    function toggleSound() {
+      state.soundEnabled = !state.soundEnabled;
+      const icon = document.getElementById('soundIcon');
+      if (icon) icon.textContent = state.soundEnabled ? '🔊' : '🔇';
+      if (!state.soundEnabled && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      } else {
+        playSFX('pop');
+      }
+      showToast(state.soundEnabled ? 'เปิดเสียงพากย์และเอฟเฟกต์แล้ว 🔊' : 'ปิดเสียงเรียบร้อย 🔇');
+    }
+
+    /* =========================================================================
+       4. REAL-TIME HAND TRACKING & FIST-TO-CLICK ENGINE (MEDIAPIPE HANDS)
+       ========================================================================= */
+
+    const motionEngine = {
+      active: false,
+      loading: false,
+      stream: null,
+      hands: null,
+      isSending: false,
+      rafId: null,
+      corner: 'right', // 'right' | 'left'
+      largePip: false,
+      // Cursor smoothing & gesture state
+      handVisible: false,
+      cursorX: window.innerWidth / 2,
+      cursorY: window.innerHeight / 2,
+      targetX: window.innerWidth / 2,
+      targetY: window.innerHeight / 2,
+      isFist: false,
+      fistStartTime: 0,
+      fistHoldMs: 170, // Medium default hold time to confirm fist click
+      fistTriggeredDuringHold: false,
+      cooldownUntil: 0,
+      hoveredEl: null,
+      sparkles: []
+    };
+
+    function updateSensitivity(level) {
+      if (level === 'high') {
+        motionEngine.fistHoldMs = 70;
+      } else if (level === 'medium') {
+        motionEngine.fistHoldMs = 170;
+      } else {
+        motionEngine.fistHoldMs = 320;
+      }
+      showToast('ปรับความไวการกำมือเรียบร้อยจ้า ✊✨');
+    }
+
+    function toggleCameraCorner() {
+      const pipBox = document.getElementById('cameraPipBox');
+      const btn = document.getElementById('btnCamCorner');
+      if (motionEngine.corner === 'right') {
+        motionEngine.corner = 'left';
+        pipBox.classList.remove('right-3');
+        pipBox.classList.add('left-3');
+        if (btn) btn.textContent = '↔️ ย้ายมุมกล้อง (ซ้าย)';
+      } else {
+        motionEngine.corner = 'right';
+        pipBox.classList.remove('left-3');
+        pipBox.classList.add('right-3');
+        if (btn) btn.textContent = '↔️ ย้ายมุมกล้อง (ขวา)';
+      }
+    }
+
+    function toggleCameraSize() {
+      const pipBox = document.getElementById('cameraPipBox');
+      motionEngine.largePip = !motionEngine.largePip;
+      if (motionEngine.largePip) {
+        pipBox.classList.remove('w-44', 'sm:w-56');
+        pipBox.classList.add('w-60', 'sm:w-72');
+      } else {
+        pipBox.classList.remove('w-60', 'sm:w-72');
+        pipBox.classList.add('w-44', 'sm:w-56');
+      }
+    }
+
+    async function toggleMotionCamera() {
+      playSFX('pop');
+      if (motionEngine.active || motionEngine.loading) {
+        stopMotionCamera();
+        return;
+      }
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showToast('เบราว์เซอร์นี้ไม่รองรับกล้อง แต่หนูยังแตะหรือคลิกเล่นได้เต็มที่เลยจ้า! 👆');
+        return;
+      }
+
+      if (typeof Hands === 'undefined') {
+        showToast('ไม่สามารถโหลดตัวจับเซ็นเซอร์มือได้ (กรุณาเช็กอินเทอร์เน็ต) แต่ยังแตะ/คลิกเล่นได้จ้า 👆');
+        return;
+      }
+
+      try {
+        motionEngine.loading = true;
+        showToast('กำลังเปิดกล้องเล็กและโหลดเซ็นเซอร์จับมือ... รอสักครู่นะจ๊ะ 🖐️📷');
+
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' },
+          audio: false
+        });
+
+        motionEngine.stream = stream;
+        const video = document.getElementById('cameraVideo');
+        video.srcObject = stream;
+        await video.play();
+
+        // Initialize MediaPipe Hands once
+        if (!motionEngine.hands) {
+          const hands = new Hands({
+            locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+          });
+          hands.setOptions({
+            maxNumHands: 1,
+            modelComplexity: 1,
+            minDetectionConfidence: 0.65,
+            minTrackingConfidence: 0.55
+          });
+          hands.onResults(onHandResults);
+          motionEngine.hands = hands;
+        }
+
+        motionEngine.active = true;
+        motionEngine.loading = false;
+        motionEngine.handVisible = false;
+        motionEngine.isFist = false;
+        motionEngine.fistTriggeredDuringHold = false;
+
+        // Show Small PiP Camera & Control Strip
+        document.getElementById('motionControlBar').classList.remove('hidden');
+        document.getElementById('cameraPipBox').classList.remove('hidden');
+
+        const btn = document.getElementById('btnToggleCamera');
+        btn.classList.remove('from-violet-500', 'to-fuchsia-500');
+        btn.classList.add('from-emerald-500', 'to-teal-500');
+        document.getElementById('cameraBtnIcon').textContent = '✊';
+        document.getElementById('cameraBtnText').textContent = 'ปิดเซ็นเซอร์มือ';
+        fitStageToViewport();
+
+        speakThai('เปิดกล้องจับมือแล้วจ้า! แบมือขยับชี้ไปที่ปุ่ม แล้วกำมือเพื่อกดเลือกได้เลยนะ!');
+        showToast('เปิดกล้องเล็กจับมือแล้ว! แบมือ 🖐️ เลื่อนชี้ แล้วกำมือ ✊ เพื่อกดเลือกเลย!');
+
+        startHandLoop();
+      } catch (err) {
+        motionEngine.loading = false;
+        console.warn('Camera or Hand Tracking unavailable:', err);
+        showToast('ไม่สามารถเปิดกล้องได้ แต่หนูสามารถแตะหน้าจอหรือคลิกเล่นได้สนุกเหมือนกันจ้า! 👆😊');
+      }
+    }
+
+    function stopMotionCamera() {
+      motionEngine.active = false;
+      motionEngine.loading = false;
+      motionEngine.handVisible = false;
+      if (motionEngine.rafId) {
+        cancelAnimationFrame(motionEngine.rafId);
+        motionEngine.rafId = null;
+      }
+      if (motionEngine.stream) {
+        motionEngine.stream.getTracks().forEach(t => t.stop());
+        motionEngine.stream = null;
+      }
+
+      document.getElementById('cameraPipBox').classList.add('hidden');
+      document.getElementById('motionControlBar').classList.add('hidden');
+      document.getElementById('handCursor').style.display = 'none';
+
+      clearHoveredTarget();
+
+      const btn = document.getElementById('btnToggleCamera');
+      btn.classList.remove('from-emerald-500', 'to-teal-500');
+      btn.classList.add('from-violet-500', 'to-fuchsia-500');
+      document.getElementById('cameraBtnIcon').textContent = '🖐️';
+      document.getElementById('cameraBtnText').textContent = 'เปิดเซ็นเซอร์มือ';
+
+      // Clear canvases
+      const sc = document.getElementById('motionSparkleCanvas');
+      sc.getContext('2d').clearRect(0, 0, sc.width, sc.height);
+      const hc = document.getElementById('handOverlayCanvas');
+      hc.getContext('2d').clearRect(0, 0, hc.width, hc.height);
+      motionEngine.sparkles = [];
+      fitStageToViewport();
+      showToast('ปิดเซ็นเซอร์มือแล้ว เปลี่ยนเป็นโหมดแตะ/คลิกจ้า 👆');
+    }
+
+    function clearHoveredTarget() {
+      if (motionEngine.hoveredEl) {
+        motionEngine.hoveredEl.classList.remove('hand-hover', 'hand-fist-hold');
+        motionEngine.hoveredEl = null;
+      }
+    }
+
+    /**
+     * Detect whether the hand landmarks represent a closed fist ("กำมือ").
+     * Compares fingertip-to-wrist distances against PIP/MCP-to-wrist distances
+     * for index, middle, ring, and pinky fingers so it works accurately at any distance.
+     */
+    function detectFistGesture(lm) {
+      const wrist = lm[0];
+      const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+      const palmSize = dist(wrist, lm[9]) || 0.001;
+
+      const fingers = [
+        { tip: 8, pip: 6, mcp: 5 },   // Index
+        { tip: 12, pip: 10, mcp: 9 }, // Middle
+        { tip: 16, pip: 14, mcp: 13 },// Ring
+        { tip: 20, pip: 18, mcp: 17 } // Pinky
+      ];
+
+      let curledCount = 0;
+      for (const f of fingers) {
+        const dTipWrist = dist(lm[f.tip], wrist);
+        const dPipWrist = dist(lm[f.pip], wrist);
+        const dTipMcp = dist(lm[f.tip], lm[f.mcp]);
+        // Finger is considered curled if fingertip is closer to wrist than PIP joint,
+        // or tightly folded near the knuckle/palm
+        if (dTipWrist < dPipWrist * 1.06 || dTipMcp < palmSize * 0.52) {
+          curledCount++;
+        }
+      }
+
+      // Require at least 3 of 4 fingers curled to count as a clear fist
+      return curledCount >= 3;
+    }
+
+    /**
+     * Draw mirrored hand skeleton inside the small PiP camera box
+     */
+    function drawHandSkeletonOnPip(lm, isFist) {
+      const canvas = document.getElementById('handOverlayCanvas');
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width;
+      const H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+      if (!lm) return;
+
+      const connections = [
+        [0,1],[1,2],[2,3],[3,4],
+        [0,5],[5,6],[6,7],[7,8],
+        [5,9],[9,10],[10,11],[11,12],
+        [9,13],[13,14],[14,15],[15,16],
+        [13,17],[17,18],[18,19],[19,20],[0,17]
+      ];
+
+      ctx.strokeStyle = isFist ? '#facc15' : '#38bdf8';
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+
+      for (const [i, j] of connections) {
+        const x1 = (1 - lm[i].x) * W;
+        const y1 = lm[i].y * H;
+        const x2 = (1 - lm[j].x) * W;
+        const y2 = lm[j].y * H;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+      }
+
+      // Draw joints
+      for (let i = 0; i < lm.length; i++) {
+        const x = (1 - lm[i].x) * W;
+        const y = lm[i].y * H;
+        ctx.fillStyle = isFist ? '#f97316' : '#ffffff';
+        ctx.beginPath();
+        ctx.arc(x, y, i === 9 ? 5.5 : 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    /**
+     * MediaPipe Hands callback
+     */
+    function onHandResults(results) {
+      if (!motionEngine.active) return;
+
+      const badge = document.getElementById('handGestureBadge');
+      const pipLabel = document.getElementById('pipGestureLabel');
+
+      if (!results.multiHandLandmarks || results.multiHandLandmarks.length === 0) {
+        motionEngine.handVisible = false;
+        motionEngine.isFist = false;
+        motionEngine.fistStartTime = 0;
+        motionEngine.fistTriggeredDuringHold = false;
+        drawHandSkeletonOnPip(null, false);
+        clearHoveredTarget();
+
+        document.getElementById('handCursor').style.display = 'none';
+        if (badge) {
+          badge.textContent = '🔍 ยกมือขึ้นหน้ากล้อง';
+          badge.className = 'bg-slate-100 text-slate-700 font-bold px-2.5 py-0.5 rounded-full border border-slate-300';
+        }
+        if (pipLabel) pipLabel.textContent = '🔍 ยกมือขึ้นหน้ากล้องนะจ๊ะ';
+        return;
+      }
+
+      const lm = results.multiHandLandmarks[0];
+      motionEngine.handVisible = true;
+
+      // Palm center (midpoint between wrist 0 and middle knuckle 9) is super stable during fist clenching!
+      const rawX = 1 - ((lm[0].x + lm[9].x) * 0.5);
+      const rawY = (lm[0].y + lm[9].y) * 0.5;
+
+      // Add comfortable inner margin (12% - 88%) so young children can easily reach screen corners
+      const normX = Math.max(0, Math.min(1, (rawX - 0.12) / 0.76));
+      const normY = Math.max(0, Math.min(1, (rawY - 0.12) / 0.76));
+
+      motionEngine.targetX = normX * window.innerWidth;
+      motionEngine.targetY = normY * window.innerHeight;
+
+      const now = performance.now();
+      const fistNow = detectFistGesture(lm);
+
+      drawHandSkeletonOnPip(lm, fistNow);
+
+      if (fistNow) {
+        if (!motionEngine.isFist) {
+          motionEngine.isFist = true;
+          motionEngine.fistStartTime = now;
+        }
+        if (badge) {
+          badge.textContent = '✊ กำมืออยู่ (เลือก!)';
+          badge.className = 'bg-amber-200 text-amber-950 font-bold px-2.5 py-0.5 rounded-full border border-amber-400';
+        }
+        if (pipLabel) pipLabel.textContent = '✊ กำมือ! กดเลือกเลย!';
+      } else {
+        motionEngine.isFist = false;
+        motionEngine.fistStartTime = 0;
+        motionEngine.fistTriggeredDuringHold = false; // Reset so child can clench again
+        if (badge) {
+          badge.textContent = '🖐️ แบมือ (เลื่อนชี้)';
+          badge.className = 'bg-sky-100 text-sky-900 font-bold px-2.5 py-0.5 rounded-full border border-sky-300';
+        }
+        if (pipLabel) pipLabel.textContent = '🖐️ แบมือชี้ • ✊ กำมือเลือก';
+      }
+    }
+
+    /**
+     * Find clickable button/target underneath virtual hand cursor
+     */
+    function findInteractiveTargetAt(x, y) {
+      const elements = document.elementsFromPoint(x, y);
+      const isModalOpen = !document.getElementById('celebrationModal').classList.contains('hidden');
+
+      for (const el of elements) {
+        if (el.id === 'handCursor' || el.closest('#handCursor') || el.closest('#cameraPipBox')) continue;
+
+        const target = el.closest('.motion-target, button');
+        if (target && !target.disabled) {
+          if (isModalOpen && !target.closest('#celebrationModal')) continue;
+          return target;
+        }
+      }
+      return null;
+    }
+
+    function startHandLoop() {
+      const video = document.getElementById('cameraVideo');
+      const sparkleCanvas = document.getElementById('motionSparkleCanvas');
+      const sparkleCtx = sparkleCanvas.getContext('2d');
+      const cursorEl = document.getElementById('handCursor');
+      const cursorEmoji = document.getElementById('handCursorEmoji');
+
+      function tick(now) {
+        if (!motionEngine.active) return;
+        motionEngine.rafId = requestAnimationFrame(tick);
+
+        // Send frame to MediaPipe Hands whenever ready and not busy
+        if (!motionEngine.isSending && video.readyState >= 2 && motionEngine.hands) {
+          motionEngine.isSending = true;
+          motionEngine.hands.send({ image: video })
+            .catch(() => {})
+            .finally(() => {
+              motionEngine.isSending = false;
+            });
+        }
+
+        // Smoothly animate virtual hand cursor & evaluate fist-to-click
+        if (motionEngine.handVisible) {
+          // Exponential smoothing for silky non-jittery cursor movement
+          const smooth = motionEngine.isFist ? 0.16 : 0.32;
+          motionEngine.cursorX += (motionEngine.targetX - motionEngine.cursorX) * smooth;
+          motionEngine.cursorY += (motionEngine.targetY - motionEngine.cursorY) * smooth;
+
+          cursorEl.style.display = 'flex';
+          cursorEl.style.transform = `translate3d(${motionEngine.cursorX}px, ${motionEngine.cursorY}px, 0)`;
+
+          if (motionEngine.isFist) {
+            cursorEl.classList.add('is-fist');
+            cursorEmoji.textContent = '✊';
+          } else {
+            cursorEl.classList.remove('is-fist');
+            cursorEmoji.textContent = '🖐️';
+          }
+
+          // Spawn cute sparkles along cursor trail
+          if (Math.random() < 0.38 && motionEngine.sparkles.length < 70) {
+            motionEngine.sparkles.push({
+              x: motionEngine.cursorX + (Math.random() - 0.5) * 20,
+              y: motionEngine.cursorY + (Math.random() - 0.5) * 20,
+              r: 3 + Math.random() * 5,
+              alpha: 0.9,
+              vy: -0.7 - Math.random() * 1.1,
+              color: motionEngine.isFist ? '#facc15' : '#38bdf8'
+            });
+          }
+
+          // Update hovered target highlight
+          const target = findInteractiveTargetAt(motionEngine.cursorX, motionEngine.cursorY);
+          if (target !== motionEngine.hoveredEl) {
+            clearHoveredTarget();
+            motionEngine.hoveredEl = target;
+            if (target) target.classList.add('hand-hover');
+          }
+
+          if (motionEngine.hoveredEl) {
+            if (motionEngine.isFist) {
+              motionEngine.hoveredEl.classList.add('hand-fist-hold');
+              const heldDuration = now - motionEngine.fistStartTime;
+
+              // Trigger click once when child clenches fist over target!
+              if (
+                !motionEngine.fistTriggeredDuringHold &&
+                heldDuration >= motionEngine.fistHoldMs &&
+                now >= motionEngine.cooldownUntil
+              ) {
+                motionEngine.fistTriggeredDuringHold = true;
+                motionEngine.cooldownUntil = now + 750;
+
+                const clickedEl = motionEngine.hoveredEl;
+                clickedEl.classList.remove('hand-fist-hold');
+                clickedEl.classList.add('motion-triggered');
+                setTimeout(() => clickedEl.classList.remove('motion-triggered'), 450);
+
+                // Visual click feedback on cursor & burst sparkles
+                cursorEl.classList.add('is-clicked');
+                setTimeout(() => cursorEl.classList.remove('is-clicked'), 260);
+                for (let k = 0; k < 14; k++) {
+                  motionEngine.sparkles.push({
+                    x: motionEngine.cursorX + (Math.random() - 0.5) * 44,
+                    y: motionEngine.cursorY + (Math.random() - 0.5) * 44,
+                    r: 5 + Math.random() * 6,
+                    alpha: 1,
+                    vy: -1.5 - Math.random() * 2,
+                    color: ['#4ade80', '#facc15', '#f472b6'][k % 3]
+                  });
+                }
+
+                clickedEl.click();
+              }
+            } else {
+              motionEngine.hoveredEl.classList.remove('hand-fist-hold');
+            }
+          }
+        }
+
+        // Render live magic sparkles every frame (60fps)
+        sparkleCtx.clearRect(0, 0, sparkleCanvas.width, sparkleCanvas.height);
+        for (let i = motionEngine.sparkles.length - 1; i >= 0; i--) {
+          const s = motionEngine.sparkles[i];
+          s.y += s.vy;
+          s.alpha -= 0.045;
+          s.r *= 0.97;
+          if (s.alpha <= 0.02) {
+            motionEngine.sparkles.splice(i, 1);
+            continue;
+          }
+          sparkleCtx.save();
+          sparkleCtx.globalAlpha = s.alpha;
+          sparkleCtx.fillStyle = s.color;
+          sparkleCtx.beginPath();
+          sparkleCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          sparkleCtx.fill();
+          sparkleCtx.restore();
+        }
+      }
+
+      motionEngine.rafId = requestAnimationFrame(tick);
+    }
+
+    /* =========================================================================
+       5. CONFETTI CELEBRATION ENGINE & TOAST NOTIFICATIONS
+       ========================================================================= */
+
+    let confettiParticles = [];
+    let confettiAnimating = false;
+
+    function launchConfetti(count = 75) {
+      const canvas = document.getElementById('confettiCanvas');
+      const colors = ['#facc15', '#4ade80', '#38bdf8', '#f472b6', '#fb923c', '#a855f7'];
+      for (let i = 0; i < count; i++) {
+        confettiParticles.push({
+          x: Math.random() * canvas.width,
+          y: -20 - Math.random() * 140,
+          w: 8 + Math.random() * 8,
+          h: 6 + Math.random() * 6,
+          vx: (Math.random() - 0.5) * 5,
+          vy: 3 + Math.random() * 5,
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 0.25,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          life: 1
+        });
+      }
+      if (!confettiAnimating) {
+        confettiAnimating = true;
+        animateConfetti();
+      }
+    }
+
+    function animateConfetti() {
+      const canvas = document.getElementById('confettiCanvas');
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      for (let i = confettiParticles.length - 1; i >= 0; i--) {
+        const p = confettiParticles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.rot += p.vrot;
+        p.vy += 0.08;
+        if (p.y > canvas.height + 30) {
+          confettiParticles.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        ctx.restore();
+      }
+
+      if (confettiParticles.length > 0) {
+        requestAnimationFrame(animateConfetti);
+      } else {
+        confettiAnimating = false;
+      }
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const box = document.getElementById('toastBox');
+      const inner = document.getElementById('toastInner');
+      inner.textContent = msg;
+      box.classList.remove('opacity-0', '-translate-y-4');
+      box.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        box.classList.add('opacity-0', '-translate-y-4');
+        box.classList.remove('opacity-100', 'translate-y-0');
+      }, 2800);
+    }
+
+    function updateStarCounter() {
+      const total = state.stars.coins + state.stars.notes + state.stars.catch + state.stars.shop;
+      const el = document.getElementById('starCountDisplay');
+      if (el) el.textContent = total;
+    }
+
+    function showCelebration(title, msg, starKey, earnedStars, nextStation) {
+      state.stars[starKey] = Math.max(state.stars[starKey], earnedStars);
+      updateStarCounter();
+      state.nextStationAfterCeleb = nextStation;
+
+      document.getElementById('celebTitle').textContent = title;
+      document.getElementById('celebMsg').textContent = msg;
+      document.getElementById('celebStars').textContent = '⭐'.repeat(earnedStars);
+
+      const nextBtn = document.getElementById('btnCelebNext');
+      if (nextStation === 'home') {
+        nextBtn.textContent = '🎉 ฉลองความสำเร็จ!';
+      } else {
+        nextBtn.textContent = 'ด่านต่อไป ➡️';
+      }
+
+      document.getElementById('celebrationModal').classList.remove('hidden');
+      playSFX('fanfare');
+      launchConfetti(90);
+      speakThai(title + ' ' + msg);
+    }
+
+    function closeCelebration(action) {
+      playSFX('pop');
+      document.getElementById('celebrationModal').classList.add('hidden');
+      if (action === 'next') {
+        navigateTo(state.nextStationAfterCeleb);
+      } else {
+        navigateTo('home');
+      }
+    }
+
+    /* =========================================================================
+       6. CUSTOM INLINE SVG ARTWORK (THAI COINS, BANKNOTES, PIGGY MASCOT)
+       ========================================================================= */
+
+    function getPiggyMascotSVG(mood = 'happy', size = 110) {
+      const eyes = mood === 'cheer'
+        ? `<path d="M36 46 Q41 40 46 46" stroke="#1e293b" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+           <path d="M74 46 Q79 40 84 46" stroke="#1e293b" stroke-width="3.5" fill="none" stroke-linecap="round"/>`
+        : `<circle cx="42" cy="45" r="5" fill="#1e293b"/><circle cx="44" cy="43" r="1.8" fill="#fff"/>
+           <circle cx="78" cy="45" r="5" fill="#1e293b"/><circle cx="80" cy="43" r="1.8" fill="#fff"/>`;
+
+      return `
+        <svg width="${size}" height="${size}" viewBox="0 0 120 120" class="drop-shadow-lg mx-auto">
+          <!-- Gold Coin dropping into slot -->
+          <circle cx="60" cy="14" r="10" fill="#facc15" stroke="#ca8a04" stroke-width="2"/>
+          <text x="60" y="18" text-anchor="middle" font-size="11" font-weight="bold" fill="#854d0e">฿</text>
+          <!-- Ears -->
+          <ellipse cx="28" cy="30" rx="13" ry="16" transform="rotate(-25 28 30)" fill="#f472b6" stroke="#db2777" stroke-width="2.5"/>
+          <ellipse cx="92" cy="30" rx="13" ry="16" transform="rotate(25 92 30)" fill="#f472b6" stroke="#db2777" stroke-width="2.5"/>
+          <!-- Body / Face -->
+          <ellipse cx="60" cy="64" rx="44" ry="38" fill="#f9a8d4" stroke="#db2777" stroke-width="3"/>
+          <!-- Coin slot -->
+          <rect x="48" y="28" width="24" height="5" rx="2.5" fill="#831843"/>
+          <!-- Cheeks -->
+          <ellipse cx="28" cy="62" rx="7" ry="4.5" fill="#fb7185" opacity="0.6"/>
+          <ellipse cx="92" cy="62" rx="7" ry="4.5" fill="#fb7185" opacity="0.6"/>
+          <!-- Eyes -->
+          ${eyes}
+          <!-- Snout -->
+          <ellipse cx="60" cy="63" rx="18" ry="13" fill="#fbcfe8" stroke="#db2777" stroke-width="2.5"/>
+          <ellipse cx="53" cy="62" rx="3.2" ry="5" fill="#9d174d"/>
+          <ellipse cx="67" cy="62" rx="3.2" ry="5" fill="#9d174d"/>
+          <!-- Smile -->
+          <path d="M48 81 Q60 91 72 81" stroke="#9d174d" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+          <!-- Little feet -->
+          <rect x="34" y="96" width="14" height="12" rx="6" fill="#f472b6" stroke="#db2777" stroke-width="2.5"/>
+          <rect x="72" y="96" width="14" height="12" rx="6" fill="#f472b6" stroke="#db2777" stroke-width="2.5"/>
+        </svg>
+      `;
+    }
+
+    function getCoinSVG(value, pxSize = 96) {
+      const uid = 'c' + value + '_' + Math.floor(Math.random() * 100000);
+      if (value === 1) {
+        return `
+          <svg width="${pxSize}" height="${pxSize}" viewBox="0 0 100 100" class="drop-shadow-md inline-block">
+            <defs>
+              <radialGradient id="${uid}" cx="35%" cy="30%" r="70%">
+                <stop offset="0%" stop-color="#ffffff"/>
+                <stop offset="55%" stop-color="#d4d4d8"/>
+                <stop offset="100%" stop-color="#71717a"/>
+              </radialGradient>
+            </defs>
+            <circle cx="50" cy="50" r="46" fill="url(#${uid})" stroke="#52525b" stroke-width="3"/>
+            <circle cx="50" cy="50" r="39" fill="none" stroke="#a1a1aa" stroke-width="2" stroke-dasharray="3 3"/>
+            <text x="50" y="56" text-anchor="middle" font-size="40" font-weight="800" fill="#27272a">1</text>
+            <text x="50" y="77" text-anchor="middle" font-size="14" font-weight="700" fill="#3f3f46">๑ บาท</text>
+          </svg>
+        `;
+      }
+      if (value === 2) {
+        return `
+          <svg width="${pxSize}" height="${pxSize}" viewBox="0 0 100 100" class="drop-shadow-md inline-block">
+            <defs>
+              <radialGradient id="${uid}" cx="35%" cy="30%" r="70%">
+                <stop offset="0%" stop-color="#fef08a"/>
+                <stop offset="55%" stop-color="#eab308"/>
+                <stop offset="100%" stop-color="#a16207"/>
+              </radialGradient>
+            </defs>
+            <circle cx="50" cy="50" r="46" fill="url(#${uid})" stroke="#854d0e" stroke-width="3"/>
+            <circle cx="50" cy="50" r="39" fill="none" stroke="#fef9c3" stroke-width="2" stroke-dasharray="4 3"/>
+            <text x="50" y="56" text-anchor="middle" font-size="40" font-weight="800" fill="#422006">2</text>
+            <text x="50" y="77" text-anchor="middle" font-size="14" font-weight="700" fill="#713f12">๒ บาท</text>
+          </svg>
+        `;
+      }
+      if (value === 5) {
+        return `
+          <svg width="${pxSize}" height="${pxSize}" viewBox="0 0 100 100" class="drop-shadow-md inline-block">
+            <defs>
+              <radialGradient id="${uid}" cx="35%" cy="30%" r="70%">
+                <stop offset="0%" stop-color="#f8fafc"/>
+                <stop offset="55%" stop-color="#cbd5e1"/>
+                <stop offset="100%" stop-color="#64748b"/>
+              </radialGradient>
+            </defs>
+            <circle cx="50" cy="50" r="46" fill="url(#${uid})" stroke="#475569" stroke-width="3.5"/>
+            <!-- Distinctive inner 9-sided polygon like real Thai 5 Baht coin -->
+            <polygon points="50,11 75,20 88,43 84,69 63,87 37,87 16,69 12,43 25,20" fill="none" stroke="#475569" stroke-width="2.5"/>
+            <text x="50" y="57" text-anchor="middle" font-size="40" font-weight="800" fill="#1e293b">5</text>
+            <text x="50" y="78" text-anchor="middle" font-size="14" font-weight="700" fill="#334155">๕ บาท</text>
+          </svg>
+        `;
+      }
+      // 10 Baht Bi-Metallic Coin
+      return `
+        <svg width="${pxSize}" height="${pxSize}" viewBox="0 0 100 100" class="drop-shadow-md inline-block">
+          <defs>
+            <radialGradient id="${uid}_silver" cx="30%" cy="30%" r="75%">
+              <stop offset="0%" stop-color="#ffffff"/>
+              <stop offset="60%" stop-color="#cbd5e1"/>
+              <stop offset="100%" stop-color="#64748b"/>
+            </radialGradient>
+            <radialGradient id="${uid}_gold" cx="35%" cy="30%" r="70%">
+              <stop offset="0%" stop-color="#fef08a"/>
+              <stop offset="60%" stop-color="#f59e0b"/>
+              <stop offset="100%" stop-color="#b45309"/>
+            </radialGradient>
+          </defs>
+          <!-- Outer silver ring -->
+          <circle cx="50" cy="50" r="47" fill="url(#${uid}_silver)" stroke="#475569" stroke-width="3"/>
+          <!-- Inner gold circle -->
+          <circle cx="50" cy="50" r="32" fill="url(#${uid}_gold)" stroke="#92400e" stroke-width="2"/>
+          <text x="50" y="56" text-anchor="middle" font-size="34" font-weight="800" fill="#451a03">10</text>
+          <text x="50" y="74" text-anchor="middle" font-size="12" font-weight="800" fill="#451a03">๑๐ บาท</text>
+        </svg>
+      `;
+    }
+
+    function getBanknoteSVG(value, widthPx = 190) {
+      const note = BANKNOTES_DATA.find(n => n.value === value) || BANKNOTES_DATA[0];
+      const heightPx = Math.round(widthPx * 0.51);
+      return `
+        <svg width="${widthPx}" height="${heightPx}" viewBox="0 0 200 102" class="drop-shadow-md inline-block rounded-lg">
+          <!-- Main body -->
+          <rect x="2" y="2" width="196" height="98" rx="10" fill="${note.lightHex}" stroke="${note.darkHex}" stroke-width="3.5"/>
+          <!-- Decorative inner colored panel -->
+          <rect x="9" y="9" width="182" height="84" rx="6" fill="${note.bgHex}" opacity="0.22"/>
+          <rect x="9" y="9" width="182" height="84" rx="6" fill="none" stroke="${note.bgHex}" stroke-width="2" stroke-dasharray="6 3"/>
+
+          <!-- Left Color Band -->
+          <rect x="10" y="10" width="44" height="82" rx="4" fill="${note.bgHex}"/>
+          <!-- Shimmering security foil strip -->
+          <rect x="148" y="10" width="9" height="82" fill="#fde047" opacity="0.55"/>
+
+          <!-- Thai Emblem / Lotus Decoration -->
+          <circle cx="32" cy="64" r="14" fill="#ffffff" opacity="0.28"/>
+          <path d="M32 53 C38 60 38 69 32 74 C26 69 26 60 32 53 Z" fill="#ffffff" opacity="0.85"/>
+          <path d="M32 58 C42 62 42 70 32 74 C22 70 22 62 32 58 Z" fill="#ffffff" opacity="0.5"/>
+
+          <!-- Top-left Value -->
+          <text x="32" y="34" text-anchor="middle" font-size="18" font-weight="800" fill="#ffffff">${note.value}</text>
+
+          <!-- Big Center Value -->
+          <text x="106" y="61" text-anchor="middle" font-size="${note.value >= 1000 ? 36 : 42}" font-weight="800" fill="${note.darkHex}">${note.value.toLocaleString()}</text>
+          <text x="106" y="81" text-anchor="middle" font-size="14" font-weight="700" fill="${note.darkHex}">บาท (${note.colorName})</text>
+
+          <!-- Top-right Thai Numeral -->
+          <text x="184" y="29" text-anchor="end" font-size="14" font-weight="800" fill="${note.darkHex}">${note.thaiNum}</text>
+          <!-- Bottom-right mini badge -->
+          <circle cx="176" cy="73" r="12" fill="${note.bgHex}"/>
+          <text x="176" y="78" text-anchor="middle" font-size="12" font-weight="800" fill="#ffffff">฿</text>
+        </svg>
+      `;
+    }
+
+    function getMoneySVG(type, value, size = 'md') {
+      if (type === 'coin') {
+        const map = { sm: 54, md: 76, lg: 102 };
+        return getCoinSVG(value, map[size] || 76);
+      } else {
+        const map = { sm: 108, md: 152, lg: 210 };
+        return getBanknoteSVG(value, map[size] || 152);
+      }
+    }
+
+    /* =========================================================================
+       7. NAVIGATION & VIEW RENDERER
+       ========================================================================= */
+
+    function navigateTo(view) {
+      playSFX('pop');
+      state.currentView = view;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+
+      if (view === 'home') renderHome();
+      else if (view === 'coins') {
+        state.coinMode = 'explore';
+        renderCoinsStation();
+      } else if (view === 'notes') {
+        state.noteMode = 'explore';
+        renderNotesStation();
+      } else if (view === 'catch') {
+        initCatchGame();
+      } else if (view === 'shop') {
+        state.shopMode = 'exact';
+        state.exactIdx = 0;
+        state.trayMoney = [];
+        renderShopStation();
+      }
+    }
+
+    /* ---------- VIEW 0: HOME / ADVENTURE MAP ---------- */
+    function renderHome() {
+      const stage = document.getElementById('mainStage');
+      const totalStars = state.stars.coins + state.stars.notes + state.stars.catch + state.stars.shop;
+
+      stage.innerHTML = `
+        <div id="stageFitWrapper" class="flex flex-col gap-3 lg:gap-3.5">
+          <!-- Hero Welcome Banner -->
+          <section class="glass-card border-4 border-white rounded-[1.75rem] shadow-xl p-4 lg:py-3.5 lg:px-6 flex flex-col md:flex-row items-center gap-4">
+            <div class="shrink-0 animate-float">
+              ${getPiggyMascotSVG('happy', 96)}
+            </div>
+            <div class="text-center md:text-left flex-1">
+              <div class="inline-block bg-pink-100 text-pink-700 font-bold text-xs px-3 py-0.5 rounded-full border border-pink-300 mb-1.5">
+                🖐️ สำหรับเด็กอายุ 5–6 ปี • แบมือชี้ ✊ กำมือเลือกผ่านกล้องเล็กได้!
+              </div>
+              <h2 class="text-xl sm:text-2xl font-bold text-sky-900 mb-1">
+                สวัสดีจ้า! มาเรียนรู้ "ค่าของเงิน" กับพี่หมูกระปุกกันเถอะ
+              </h2>
+              <p class="text-slate-700 text-xs sm:text-sm leading-relaxed mb-2.5">
+                เลือกด่านด้านล่างเพื่อรู้จักเหรียญ ธนบัตรสีสวย เล่นเกมกำมือจับเงินในฟองสบู่ และฝึกซื้อขนมที่ตลาดนัดหนูน้อย!
+              </p>
+              <div class="flex flex-wrap justify-center md:justify-start gap-2">
+                <button onclick="toggleMotionCamera()" class="btn-3d bg-gradient-to-r from-violet-500 to-fuchsia-500 text-white font-bold px-3.5 py-1.5 rounded-2xl text-xs sm:text-sm border-2 border-violet-200">
+                  🖐️ ${motionEngine.active ? 'เซ็นเซอร์มือกำลังทำงาน!' : 'ลองเปิดกล้องเล็กจับมือเล่น!'}
+                </button>
+                <button onclick="speakThai('สวัสดีจ้า! ยินดีต้อนรับสู่บทเรียนค่าของเงินไทย แบมือชี้แล้วกำมือเลือกด่านที่หนูอยากเล่นได้เลยนะจ๊ะ')" class="btn-3d bg-amber-100 text-amber-900 font-bold px-3.5 py-1.5 rounded-2xl text-xs sm:text-sm border-2 border-amber-300">
+                  🔊 ฟังพี่หมูแนะนำ
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <!-- 4 Interactive Learning Stations -->
+          <section class="grid grid-cols-1 sm:grid-cols-2 gap-3 lg:gap-4">
+            <!-- Station 1: Coins -->
+            <button onclick="navigateTo('coins')" class="motion-target btn-3d text-left glass-card border-4 border-amber-300 rounded-[1.75rem] p-4 flex items-center gap-4 hover:bg-amber-50/90">
+              <div class="w-16 h-16 lg:w-20 lg:h-20 rounded-2xl bg-amber-100 border-2 border-amber-300 flex items-center justify-center shrink-0">
+                ${getCoinSVG(10, 60)}
+              </div>
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center justify-between gap-2 mb-1">
+                  <span class="bg-amber-400 text-amber-950 text-xs font-bold px-2.5 py-0.5 rounded-full">ด่านที่ 1</span>
+                  <span class="text-sm lg:text-base">${'⭐'.repeat(state.stars.coins)}${'☆'.repeat(3 - state.stars.coins)}</span>
+                </div>
+                <h3 class="text-lg lg:text-xl font-bold text-amber-900">รู้จักเงินเหรียญ</h3>
+                <p class="text-xs sm:text-sm text-slate-600">เหรียญ 1, 2, 5 และ 10 บาท สีและขนาดต่างกันยังไงนะ?</p>
+              </div>
+            </button>
+
+            <!-- Station 2: Banknotes -->
+            <button onclick="navigateTo('notes')" class="motion-target btn-3d text-left glass-card border-4 border-emerald-300 rounded-[1.75rem] p-4 flex items-center gap-4 hover:bg-emerald-50/90">
+              <div class="w-16 h-16 lg:w-20 lg:h-20 rounded-2xl bg-emerald-100 border-2 border-emerald-300 flex items-center justify-center shrink-0 overflow-hidden p-1">
+                ${getBanknoteSVG(20, 68)}
+              </div>
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center justify-between gap-2 mb-1">
+                  <span class="bg-emerald-500 text-white text-xs font-bold px-2.5 py-0.5 rounded-full">ด่านที่ 2</span>
+                  <span class="text-sm lg:text-base">${'⭐'.repeat(state.stars.notes)}${'☆'.repeat(3 - state.stars.notes)}</span>
+                </div>
+                <h3 class="text-lg lg:text-xl font-bold text-emerald-900">รู้จักธนบัตรสีสวย</h3>
+                <p class="text-xs sm:text-sm text-slate-600">แบงก์ 20, 50, 100, 500 และ 1,000 บาท</p>
+              </div>
+            </button>
+
+            <!-- Station 3: Motion Catch Game -->
+            <button onclick="navigateTo('catch')" class="motion-target btn-3d text-left glass-card border-4 border-fuchsia-300 rounded-[1.75rem] p-4 flex items-center gap-4 hover:bg-fuchsia-50/90">
+              <div class="w-16 h-16 lg:w-20 lg:h-20 rounded-2xl bg-fuchsia-100 border-2 border-fuchsia-300 flex items-center justify-center shrink-0 text-3xl lg:text-4xl">
+                🫧
+              </div>
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center justify-between gap-2 mb-1">
+                  <span class="bg-fuchsia-500 text-white text-xs font-bold px-2.5 py-0.5 rounded-full">ด่านที่ 3</span>
+                  <span class="text-sm lg:text-base">${'⭐'.repeat(state.stars.catch)}${'☆'.repeat(3 - state.stars.catch)}</span>
+                </div>
+                <h3 class="text-lg lg:text-xl font-bold text-fuchsia-900">เกมกำมือจับเงิน!</h3>
+                <p class="text-xs sm:text-sm text-slate-600">ชี้มือแล้วกำมือ ✊ จับเหรียญและธนบัตรในฟองสบู่</p>
+              </div>
+            </button>
+
+            <!-- Station 4: Market Shopping & Change -->
+            <button onclick="navigateTo('shop')" class="motion-target btn-3d text-left glass-card border-4 border-sky-300 rounded-[1.75rem] p-4 flex items-center gap-4 hover:bg-sky-50/90">
+              <div class="w-16 h-16 lg:w-20 lg:h-20 rounded-2xl bg-sky-100 border-2 border-sky-300 flex items-center justify-center shrink-0 text-3xl lg:text-4xl">
+                🛒
+              </div>
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center justify-between gap-2 mb-1">
+                  <span class="bg-sky-500 text-white text-xs font-bold px-2.5 py-0.5 rounded-full">ด่านที่ 4</span>
+                  <span class="text-sm lg:text-base">${'⭐'.repeat(state.stars.shop)}${'☆'.repeat(3 - state.stars.shop)}</span>
+                </div>
+                <h3 class="text-lg lg:text-xl font-bold text-sky-900">ตลาดนัดหนูน้อย</h3>
+                <p class="text-xs sm:text-sm text-slate-600">ฝึกจ่ายเงินให้พอดี และรับเงินทอนให้ถูกต้อง</p>
+              </div>
+            </button>
+          </section>
+
+          <!-- Progress Encouraging Footer -->
+          <div class="glass-card border-2 border-white rounded-2xl py-2.5 px-4 text-center text-xs sm:text-sm text-slate-700 font-medium">
+            ${totalStars === 12
+              ? '🎉 ยอดเยี่ยมที่สุด! หนูเก็บดาวครบทั้ง 12 ดวง เป็น "หนูน้อยนักการเงินตัวจิ๋ว" แล้วจ้า! 🏆'
+              : `🌟 หนูสะสมได้แล้ว <b>${totalStars} / 12 ดาว</b> ลองเก็บดาวให้ครบทั้ง 4 ด่านกันนะ!`
+            }
+          </div>
+        </div>
+      `;
+      fitStageToViewport();
+    }
+
+    /* =========================================================================
+       8. STATION 1: THAI COINS (EXPLORE + QUIZ)
+       ========================================================================= */
+
+    function renderCoinsStation() {
+      const stage = document.getElementById('mainStage');
+
+      if (state.coinMode === 'explore') {
+        const activeCoin = COINS_DATA.find(c => c.value === state.selectedCoin) || COINS_DATA[0];
+
+        // Visual comparison using 1-baht dots/apples
+        const dotsHtml = Array.from({ length: activeCoin.visualDots }, () =>
+          `<span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-300 border-2 border-amber-500 text-xs font-bold text-amber-950 shadow-sm">1฿</span>`
+        ).join('');
+
+        stage.innerHTML = `
+          <div id="stageFitWrapper" class="flex flex-col gap-3">
+            <!-- Header Bar -->
+            <div class="glass-card border-3 border-amber-300 rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span class="bg-amber-400 text-amber-950 text-xs font-bold px-3 py-0.5 rounded-full">ด่านที่ 1 • สำรวจเงินเหรียญ</span>
+                <h2 class="text-lg sm:text-xl font-bold text-amber-900 mt-0.5">มาทำความรู้จักเหรียญไทยทั้ง 4 ชนิดกันเถอะ!</h2>
+              </div>
+              <button onclick="startCoinsQuiz()" class="motion-target btn-3d bg-gradient-to-r from-emerald-500 to-green-500 text-white font-bold px-4 py-2 rounded-2xl text-sm sm:text-base border-2 border-emerald-200">
+                🎯 เล่นเกมทายเหรียญ!
+              </button>
+            </div>
+
+            <!-- Interactive Coin Selector Row (Proportional Sizes!) -->
+            <div class="glass-card border-4 border-white rounded-[1.75rem] p-3 sm:p-4 shadow-xl">
+              <p class="text-center text-xs sm:text-sm font-bold text-slate-600 mb-2.5">
+                👆 แตะ หรือ 🖐️ ชี้มือแล้วกำมือ ✊ บนเหรียญแต่ละอัน เพื่อดูลักษณะพิเศษและฟังเสียงนะจ๊ะ!
+              </p>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 items-end">
+                ${COINS_DATA.map(c => {
+                  const isSel = c.value === state.selectedCoin;
+                  const seen = state.exploredCoins.has(c.value);
+                  const displaySize = Math.round(c.sizePx * 0.85);
+                  return `
+                    <button onclick="selectCoinExplore(${c.value})"
+                      class="motion-target btn-3d rounded-2xl p-3 flex flex-col items-center justify-end gap-1.5 border-4 transition-all min-h-[145px]
+                      ${isSel ? 'bg-amber-100 border-amber-400 ring-4 ring-amber-200' : 'bg-white/90 border-slate-200 hover:border-amber-300'}">
+                      <div class="${isSel ? 'animate-joy' : ''}">
+                        ${getCoinSVG(c.value, displaySize)}
+                      </div>
+                      <div class="font-bold text-base text-slate-800">${c.name}</div>
+                      <span class="text-[11px] font-bold px-2 py-0.5 rounded-full border ${c.colorClass}">
+                        ${seen ? '✓ ' : ''}${c.colorLabel}
+                      </span>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+
+            <!-- Spotlight Coin Details Card -->
+            <div class="glass-card border-4 border-amber-300 rounded-[1.75rem] p-4 shadow-lg flex flex-col md:flex-row items-center gap-4">
+              <div class="shrink-0 bg-gradient-to-br from-amber-50 to-yellow-100 p-3.5 rounded-3xl border-2 border-amber-200">
+                ${getCoinSVG(activeCoin.value, 108)}
+              </div>
+              <div class="flex-1 text-center md:text-left">
+                <div class="inline-block px-3 py-0.5 rounded-full text-xs font-bold border ${activeCoin.colorClass} mb-1.5">
+                  ✨ ลักษณะเด่น: ${activeCoin.colorLabel}
+                </div>
+                <h3 class="text-xl sm:text-2xl font-bold text-amber-950 mb-1">${activeCoin.name}</h3>
+                <p class="text-slate-700 text-sm sm:text-base mb-2.5">${activeCoin.desc}</p>
+                <div class="bg-white/80 rounded-2xl p-2.5 border-2 border-amber-200">
+                  <div class="text-xs font-bold text-amber-800 mb-1.5">มีค่าเท่ากับเหรียญ 1 บาท จำนวน ${activeCoin.visualDots} เหรียญ:</div>
+                  <div class="flex flex-wrap justify-center md:justify-start gap-1.5">
+                    ${dotsHtml}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      } else {
+        // Coins Quiz Mode
+        const q = state.coinQuizQuestions[state.coinQuizIdx];
+        stage.innerHTML = `
+          <div id="stageFitWrapper" class="flex flex-col gap-4">
+            <div class="glass-card border-4 border-amber-300 rounded-[1.75rem] p-4 text-center shadow-xl">
+              <div class="flex items-center justify-between mb-1">
+                <button onclick="state.coinMode='explore'; renderCoinsStation();" class="motion-target btn-3d bg-slate-100 text-slate-700 font-bold px-3 py-1 rounded-xl text-sm border border-slate-300">
+                  ⬅️ กลับไปดูเหรียญ
+                </button>
+                <span class="bg-amber-400 text-amber-950 font-bold px-3.5 py-1 rounded-full text-sm">
+                  ข้อที่ ${state.coinQuizIdx + 1} / ${state.coinQuizQuestions.length}
+                </span>
+              </div>
+              <div class="my-1">${getPiggyMascotSVG('happy', 74)}</div>
+              <h2 class="text-xl sm:text-2xl font-bold text-sky-900 mb-1">${q.prompt}</h2>
+              <p class="text-sm text-amber-700 font-semibold">💡 คำใบ้: ${q.hint}</p>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+              ${COINS_DATA.map(c => `
+                <button id="coinChoice_${c.value}" onclick="answerCoinQuiz(${c.value})"
+                  class="motion-target btn-3d glass-card border-4 border-white hover:border-amber-400 rounded-[1.75rem] p-4 flex flex-col items-center justify-center gap-2.5 min-h-[160px]">
+                  ${getCoinSVG(c.value, c.sizePx)}
+                  <span class="font-bold text-lg text-slate-800">${c.value} บาท</span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }
+      fitStageToViewport();
+    }
+
+    function selectCoinExplore(val) {
+      playSFX('coin');
+      state.selectedCoin = val;
+      state.exploredCoins.add(val);
+      const coin = COINS_DATA.find(c => c.value === val);
+      renderCoinsStation();
+      if (coin) speakThai(coin.desc);
+    }
+
+    function startCoinsQuiz() {
+      playSFX('pop');
+      state.coinMode = 'quiz';
+      state.coinQuizIdx = 0;
+      state.coinQuizQuestions = [
+        { target: 10, prompt: 'เหรียญไหนมี 2 สี และมีค่า 10 บาทเอ่ย?', hint: 'ขอบนอกสีเงิน ตรงกลางสีทอง ใหญ่ที่สุด!' },
+        { target: 2, prompt: 'ช่วยหา "เหรียญ 2 บาท" ให้พี่หมูหน่อยจ้า!', hint: 'สีทองอร่ามทั้งเหรียญเลย!' },
+        { target: 1, prompt: 'เหรียญไหนมีค่า 1 บาท และเล็กที่สุด?', hint: 'สีเงิน ขนาดเล็กจิ๋วเลยจ้า!' },
+        { target: 5, prompt: 'เหรียญไหนคือ "เหรียญ 5 บาท" นะ?', hint: 'สีเงิน ด้านในมีขอบเหลี่ยมๆ!' }
+      ];
+      renderCoinsStation();
+      speakThai(state.coinQuizQuestions[0].prompt);
+    }
+
+    function answerCoinQuiz(val) {
+      const q = state.coinQuizQuestions[state.coinQuizIdx];
+      const btn = document.getElementById('coinChoice_' + val);
+
+      if (val === q.target) {
+        playSFX('success');
+        launchConfetti(35);
+        if (btn) btn.classList.add('border-emerald-400', 'bg-emerald-100');
+        showToast('เก่งมากเลยจ้า! ถูกต้องแล้ว 🎉');
+
+        if (state.coinQuizIdx + 1 < state.coinQuizQuestions.length) {
+          speakThai('ถูกต้องจ้า เก่งมาก!');
+          setTimeout(() => {
+            state.coinQuizIdx++;
+            renderCoinsStation();
+            speakThai(state.coinQuizQuestions[state.coinQuizIdx].prompt);
+          }, 1100);
+        } else {
+          setTimeout(() => {
+            showCelebration(
+              'เก่งเรื่องเหรียญสุดๆ!',
+              'หนูจำเหรียญ 1, 2, 5 และ 10 บาทได้แม่นยำมากเลยจ้า!',
+              'coins',
+              3,
+              'notes'
+            );
+          }, 700);
+        }
+      } else {
+        playSFX('oops');
+        if (btn) {
+          btn.classList.add('animate-wobble', 'border-rose-400', 'bg-rose-50');
+          setTimeout(() => btn.classList.remove('animate-wobble', 'border-rose-400', 'bg-rose-50'), 600);
+        }
+        const picked = COINS_DATA.find(c => c.value === val);
+        const msg = `อุ๊ย! นั่นคือ${picked.name}จ้า ลองหาใหม่อีกทีนะ`;
+        showToast(msg);
+        speakThai(msg);
+      }
+    }
+
+    /* =========================================================================
+       9. STATION 2: THAI BANKNOTES (EXPLORE + COLOR & VALUE QUIZ)
+       ========================================================================= */
+
+    function renderNotesStation() {
+      const stage = document.getElementById('mainStage');
+
+      if (state.noteMode === 'explore') {
+        const activeNote = BANKNOTES_DATA.find(n => n.value === state.selectedNote) || BANKNOTES_DATA[0];
+
+        stage.innerHTML = `
+          <div id="stageFitWrapper" class="flex flex-col gap-3">
+            <!-- Header Bar -->
+            <div class="glass-card border-3 border-emerald-300 rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span class="bg-emerald-500 text-white text-xs font-bold px-3 py-0.5 rounded-full">ด่านที่ 2 • สำรวจธนบัตรไทย</span>
+                <h2 class="text-lg sm:text-xl font-bold text-emerald-900 mt-0.5">มาจดจำสีและมูลค่าของธนบัตรทั้ง 5 ชนิดกัน!</h2>
+              </div>
+              <button onclick="startNotesQuiz()" class="motion-target btn-3d bg-gradient-to-r from-amber-400 to-orange-500 text-white font-bold px-4 py-2 rounded-2xl text-sm sm:text-base border-2 border-amber-200">
+                🎨 เล่นเกมทายสีธนบัตร!
+              </button>
+            </div>
+
+            <!-- Banknote Cards Grid -->
+            <div class="glass-card border-4 border-white rounded-[1.75rem] p-3 sm:p-4 shadow-xl">
+              <p class="text-center text-xs sm:text-sm font-bold text-slate-600 mb-2.5">
+                👆 แตะ หรือ 🖐️ ชี้มือแล้วกำมือ ✊ บนธนบัตรแต่ละใบ เพื่อจำสีและตัวเลขนะจ๊ะ!
+              </p>
+              <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+                ${BANKNOTES_DATA.map(n => {
+                  const isSel = n.value === state.selectedNote;
+                  const seen = state.exploredNotes.has(n.value);
+                  return `
+                    <button onclick="selectNoteExplore(${n.value})"
+                      class="motion-target btn-3d rounded-2xl p-2.5 flex flex-col items-center justify-center gap-1.5 border-4 transition-all
+                      ${isSel ? 'bg-emerald-50 border-emerald-400 ring-4 ring-emerald-200' : 'bg-white/95 border-slate-200 hover:border-emerald-300'}">
+                      <div class="${isSel ? 'animate-joy' : ''}">
+                        ${getBanknoteSVG(n.value, 122)}
+                      </div>
+                      <div class="font-bold text-sm sm:text-base text-slate-800">${n.value.toLocaleString()} บาท</div>
+                      <span class="text-[11px] font-bold px-2 py-0.5 rounded-full border ${n.badgeClass}">
+                        ${seen ? '✓ ' : ''}${n.colorName}
+                      </span>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+
+            <!-- Spotlight Note Card -->
+            <div class="glass-card border-4 rounded-[1.75rem] p-4 shadow-lg flex flex-col md:flex-row items-center gap-5" style="border-color: ${activeNote.bgHex}">
+              <div class="shrink-0 p-3 rounded-2xl border-2" style="background: ${activeNote.lightHex}; border-color: ${activeNote.bgHex}">
+                ${getBanknoteSVG(activeNote.value, 206)}
+              </div>
+              <div class="flex-1 text-center md:text-left">
+                <span class="inline-block px-3.5 py-0.5 rounded-full text-xs sm:text-sm font-bold border ${activeNote.badgeClass} mb-1.5">
+                  🎨 จำง่ายๆ: ${activeNote.colorName} = ${activeNote.value.toLocaleString()} บาท
+                </span>
+                <h3 class="text-xl sm:text-2xl font-bold text-slate-900 mb-1">${activeNote.name}</h3>
+                <p class="text-slate-700 text-sm sm:text-base mb-2.5">${activeNote.desc}</p>
+                <div class="flex flex-wrap justify-center md:justify-start gap-2">
+                  <button onclick="speakThai('${activeNote.desc}')" class="btn-3d bg-sky-100 text-sky-900 font-bold px-3.5 py-1.5 rounded-2xl text-xs sm:text-sm border-2 border-sky-300">
+                    🔊 ฟังคำอธิบายอีกครั้ง
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      } else {
+        // Banknotes Quiz Mode
+        const q = state.noteQuizQuestions[state.noteQuizIdx];
+        stage.innerHTML = `
+          <div id="stageFitWrapper" class="flex flex-col gap-4">
+            <div class="glass-card border-4 border-emerald-300 rounded-[1.75rem] p-4 text-center shadow-xl">
+              <div class="flex items-center justify-between mb-1">
+                <button onclick="state.noteMode='explore'; renderNotesStation();" class="motion-target btn-3d bg-slate-100 text-slate-700 font-bold px-3 py-1 rounded-xl text-sm border border-slate-300">
+                  ⬅️ กลับไปดูธนบัตร
+                </button>
+                <span class="bg-emerald-500 text-white font-bold px-3.5 py-1 rounded-full text-sm">
+                  ข้อที่ ${state.noteQuizIdx + 1} / ${state.noteQuizQuestions.length}
+                </span>
+              </div>
+              <div class="my-1">${getPiggyMascotSVG('happy', 72)}</div>
+              <h2 class="text-xl sm:text-2xl font-bold text-emerald-950 mb-1">${q.prompt}</h2>
+              <p class="text-sm text-emerald-700 font-semibold">${q.sub}</p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              ${q.options.map(val => {
+                const n = BANKNOTES_DATA.find(x => x.value === val);
+                return `
+                  <button id="noteChoice_${val}" onclick="answerNoteQuiz(${val})"
+                    class="motion-target btn-3d glass-card border-4 border-white hover:border-emerald-400 rounded-[1.75rem] p-4 flex flex-col items-center justify-center gap-2.5 min-h-[155px]">
+                    ${getBanknoteSVG(val, 175)}
+                    <span class="font-bold text-lg text-slate-800">${n.value.toLocaleString()} บาท</span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }
+      fitStageToViewport();
+    }
+
+    function selectNoteExplore(val) {
+      playSFX('paper');
+      state.selectedNote = val;
+      state.exploredNotes.add(val);
+      const note = BANKNOTES_DATA.find(n => n.value === val);
+      renderNotesStation();
+      if (note) speakThai(note.desc);
+    }
+
+    function startNotesQuiz() {
+      playSFX('pop');
+      state.noteMode = 'quiz';
+      state.noteQuizIdx = 0;
+      state.noteQuizQuestions = [
+        { target: 20, prompt: 'ธนบัตรใบไหน "สีเขียว" มีค่า 20 บาทจ๊ะ?', sub: 'ลองมองหาสีเขียวเหมือนใบไม้ดูสิ!', options: [20, 50, 100] },
+        { target: 50, prompt: 'ช่วยหยิบ "ธนบัตร 50 บาท สีฟ้า" ให้หน่อย!', sub: 'สีฟ้าสดใสเหมือนท้องฟ้าเลย!', options: [20, 50, 500] },
+        { target: 100, prompt: 'ธนบัตร "สีแดง" มีค่า 100 บาท คือใบไหนเอ่ย?', sub: 'สีแดงสดเหมือนลูกแอปเปิ้ล!', options: [50, 100, 1000] },
+        { target: 500, prompt: 'ใบไหนคือ "ธนบัตร 500 บาท สีม่วง"?', sub: 'สีม่วงวิบวับเหมือนองุ่นเลยจ้า!', options: [100, 500, 1000] },
+        { target: 1000, prompt: 'ธนบัตรใบไหนมีค่ามากที่สุด "1,000 บาท"?', sub: 'สีเทาน้ำตาล มีเลข 1 กับศูนย์ 3 ตัว!', options: [20, 500, 1000] }
+      ];
+      renderNotesStation();
+      speakThai(state.noteQuizQuestions[0].prompt);
+    }
+
+    function answerNoteQuiz(val) {
+      const q = state.noteQuizQuestions[state.noteQuizIdx];
+      const btn = document.getElementById('noteChoice_' + val);
+
+      if (val === q.target) {
+        playSFX('success');
+        launchConfetti(35);
+        if (btn) btn.classList.add('border-emerald-400', 'bg-emerald-100');
+        showToast('เย้! จำสีและค่าธนบัตรเก่งมากเลย 🎉');
+
+        if (state.noteQuizIdx + 1 < state.noteQuizQuestions.length) {
+          speakThai('ถูกต้องเลยจ้า เก่งมาก!');
+          setTimeout(() => {
+            state.noteQuizIdx++;
+            renderNotesStation();
+            speakThai(state.noteQuizQuestions[state.noteQuizIdx].prompt);
+          }, 1100);
+        } else {
+          setTimeout(() => {
+            showCelebration(
+              'สุดยอดนักจำธนบัตร!',
+              'หนูรู้จักธนบัตรสีเขียว ฟ้า แดง ม่วง และเทาน้ำตาลครบทุกใบแล้ว!',
+              'notes',
+              3,
+              'catch'
+            );
+          }, 700);
+        }
+      } else {
+        playSFX('oops');
+        if (btn) {
+          btn.classList.add('animate-wobble', 'border-rose-400', 'bg-rose-50');
+          setTimeout(() => btn.classList.remove('animate-wobble', 'border-rose-400', 'bg-rose-50'), 600);
+        }
+        const picked = BANKNOTES_DATA.find(n => n.value === val);
+        const msg = `ใบนั้นคือแบงก์${picked.colorName} ${picked.value} บาทจ้า ลองดูอีกทีนะ!`;
+        showToast(msg);
+        speakThai(msg);
+      }
+    }
+
+    /* =========================================================================
+       10. STATION 3: MOTION-SENSOR BUBBLE CATCH GAME
+       ========================================================================= */
+
+    const CATCH_POOL = [
+      { type: 'coin', value: 1, label: 'เหรียญ 1 บาท (สีเงินเล็ก)' },
+      { type: 'coin', value: 2, label: 'เหรียญ 2 บาท (สีทอง)' },
+      { type: 'coin', value: 5, label: 'เหรียญ 5 บาท (ขอบเหลี่ยม)' },
+      { type: 'coin', value: 10, label: 'เหรียญ 10 บาท (สองสี)' },
+      { type: 'note', value: 20, label: 'แบงก์ 20 บาท (สีเขียว)' },
+      { type: 'note', value: 50, label: 'แบงก์ 50 บาท (สีฟ้า)' },
+      { type: 'note', value: 100, label: 'แบงก์ 100 บาท (สีแดง)' },
+      { type: 'note', value: 500, label: 'แบงก์ 500 บาท (สีม่วง)' },
+      { type: 'note', value: 1000, label: 'แบงก์ 1,000 บาท (สีเทาน้ำตาล)' }
+    ];
+
+    function initCatchGame() {
+      state.catchScore = 0;
+      state.catchTargetCount = 5;
+      state.catchLocked = false;
+      setupCatchRound();
+    }
+
+    function setupCatchRound() {
+      state.catchLocked = false;
+      // Pick 1 random target and 3 distinct distractors
+      const shuffled = [...CATCH_POOL].sort(() => Math.random() - 0.5);
+      const target = shuffled[0];
+      const options = shuffled.slice(0, 4).sort(() => Math.random() - 0.5);
+
+      state.catchCurrentTarget = target;
+      state.catchBubbles = options;
+      renderCatchGame();
+      speakThai(`ชี้มือแล้วกำมือจับ ${target.label} ให้พี่หมูหน่อยจ้า!`);
+    }
+
+    function renderCatchGame() {
+      const stage = document.getElementById('mainStage');
+      const target = state.catchCurrentTarget;
+      const progressPct = Math.round((state.catchScore / state.catchTargetCount) * 100);
+
+      stage.innerHTML = `
+        <div id="stageFitWrapper" class="flex flex-col gap-3">
+          <!-- Mission Banner -->
+          <div class="glass-card border-4 border-fuchsia-300 rounded-[1.75rem] px-4 py-3 shadow-xl">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <span class="bg-fuchsia-500 text-white text-xs sm:text-sm font-bold px-3 py-0.5 rounded-full">
+                ด่านที่ 3 • เกมกำมือจับเงินในฟองสบู่ 🫧
+              </span>
+              <div class="font-bold text-fuchsia-900 text-sm sm:text-base">
+                จับได้แล้ว: <span class="text-lg text-fuchsia-600">${state.catchScore}</span> / ${state.catchTargetCount}
+              </div>
+            </div>
+
+            <!-- Progress bar -->
+            <div class="w-full h-3 bg-fuchsia-100 rounded-full overflow-hidden border border-fuchsia-200 mb-2.5">
+              <div class="h-full bg-gradient-to-r from-fuchsia-400 to-pink-500 transition-all duration-500 rounded-full" style="width: ${progressPct}%"></div>
+            </div>
+
+            <div class="text-center">
+              <p class="text-xs sm:text-sm text-slate-600 font-bold mb-0.5">
+                ${motionEngine.active ? '🖐️ แบมือเลื่อนชี้ไปที่ฟองสบู่ แล้วกำมือ ✊ เพื่อจับเลย!' : '👆 แตะที่ฟองสบู่ หรือเปิดกล้องเล็กเพื่อใช้กำมือจับ!'}
+              </p>
+              <h2 class="text-xl sm:text-2xl font-bold text-fuchsia-900">
+                จับ <span class="underline decoration-wavy decoration-amber-400">${target.label}</span> !
+              </h2>
+            </div>
+          </div>
+
+          <!-- 4 Big Floating Interactive Bubbles Arena -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 py-1">
+            ${state.catchBubbles.map((item, idx) => `
+              <button id="catchBubble_${idx}" data-fast-motion="true" onclick="handleCatchBubble(${idx})"
+                style="animation-delay: ${idx * 0.45}s"
+                class="motion-target bubble-bob btn-3d bg-gradient-to-br from-white/95 via-sky-50/90 to-fuchsia-100/85 border-4 border-sky-300 hover:border-fuchsia-400 rounded-[2rem] p-4 flex flex-col items-center justify-center gap-2 min-h-[148px] lg:min-h-[160px] shadow-xl">
+                <div class="pointer-events-none">
+                  ${getMoneySVG(item.type, item.value, item.type === 'coin' ? 'md' : 'md')}
+                </div>
+                <span class="bg-white/90 px-4 py-0.5 rounded-full text-sm font-bold text-slate-700 border border-slate-200">
+                  ${item.value.toLocaleString()} บาท
+                </span>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+      `;
+      fitStageToViewport();
+    }
+
+    function handleCatchBubble(idx) {
+      if (state.catchLocked) return;
+      const picked = state.catchBubbles[idx];
+      const target = state.catchCurrentTarget;
+      const el = document.getElementById('catchBubble_' + idx);
+
+      if (picked.type === target.type && picked.value === target.value) {
+        state.catchLocked = true;
+        state.catchScore++;
+        playSFX('success');
+        launchConfetti(40);
+        if (el) {
+          el.classList.remove('bubble-bob');
+          el.classList.add('border-emerald-400', 'bg-emerald-100', 'scale-105');
+        }
+        showToast('ป๊อป! จับได้ถูกเป๊ะเลย เก่งมาก! 🫧✨');
+
+        if (state.catchScore >= state.catchTargetCount) {
+          setTimeout(() => {
+            showCelebration(
+              'มือไวตาไวสุดยอด!',
+              'หนูจับเหรียญและธนบัตรได้ครบ 5 ข้อแล้ว เยี่ยมมากเลยจ้า!',
+              'catch',
+              3,
+              'shop'
+            );
+          }, 700);
+        } else {
+          speakThai('เก่งมาก! ข้อต่อไปเลยนะ');
+          setTimeout(() => setupCatchRound(), 1050);
+        }
+      } else {
+        playSFX('oops');
+        if (el) {
+          el.classList.add('animate-wobble', 'border-rose-400');
+          setTimeout(() => el.classList.remove('animate-wobble', 'border-rose-400'), 550);
+        }
+        const msg = `อุ๊ย! นั่นคือ ${picked.label} ลองหา ${target.label} นะจ๊ะ`;
+        showToast(msg);
+        speakThai(msg);
+      }
+    }
+
+    /* =========================================================================
+       11. STATION 4: REAL-LIFE SHOPPING (EXACT PAY + CHANGE PRACTICE)
+       ========================================================================= */
+
+    function renderShopStation() {
+      const stage = document.getElementById('mainStage');
+
+      if (state.shopMode === 'exact') {
+        const item = EXACT_SHOP_ITEMS[state.exactIdx];
+        const trayTotal = state.trayMoney.reduce((sum, m) => sum + m.value, 0);
+        const diff = item.price - trayTotal;
+        const pct = Math.min(100, Math.round((trayTotal / item.price) * 100));
+
+        let statusBadge = '';
+        if (trayTotal === 0) {
+          statusBadge = `<span class="text-sky-700">เลือกหยิบเหรียญหรือธนบัตรด้านล่างวางลงในถาดเลยจ้า!</span>`;
+        } else if (diff > 0) {
+          statusBadge = `<span class="text-amber-700">ยังขาดอีก <b>${diff} บาท</b> นะจ๊ะ หยิบเพิ่มอีกหน่อย!</span>`;
+        } else if (diff < 0) {
+          statusBadge = `<span class="text-rose-600">เงินเกินมา <b>${Math.abs(diff)} บาท</b> จ้า แตะเงินในถาดเพื่อหยิบออกนะ!</span>`;
+        } else {
+          statusBadge = `<span class="text-emerald-700 font-bold">🎉 พอดีเป๊ะ ${item.price} บาทเลย! กดปุ่ม "จ่ายเงินเลย" ได้เลยจ้า!</span>`;
+        }
+
+        stage.innerHTML = `
+          <div id="stageFitWrapper" class="flex flex-col gap-2.5 lg:gap-3">
+            <!-- Sub-mode switcher -->
+            <div class="glass-card border-3 border-sky-300 rounded-2xl px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap gap-2">
+                <button onclick="switchShopMode('exact')" class="motion-target btn-3d px-3.5 py-1.5 rounded-2xl text-xs sm:text-sm font-bold bg-sky-500 text-white border-2 border-sky-200">
+                  🛍️ 4.1 จ่ายเงินให้พอดี
+                </button>
+                <button onclick="switchShopMode('change')" class="motion-target btn-3d px-3.5 py-1.5 rounded-2xl text-xs sm:text-sm font-bold bg-white text-sky-800 border-2 border-sky-300">
+                  🪙 4.2 ฝึกคิดเงินทอน
+                </button>
+              </div>
+              <span class="bg-sky-100 text-sky-900 font-bold text-xs sm:text-sm px-3 py-1 rounded-full">
+                สินค้าชิ้นที่ ${state.exactIdx + 1} / ${EXACT_SHOP_ITEMS.length}
+              </span>
+            </div>
+
+            <!-- Shop Stall & Product Price Tag -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+              <!-- Left: Product Shelf -->
+              <div class="glass-card border-4 border-pink-300 rounded-[1.75rem] p-4 flex flex-col items-center justify-center text-center shadow-xl bg-gradient-to-b from-pink-50/90 to-white/95">
+                <div class="text-xs font-bold bg-pink-200 text-pink-900 px-3 py-0.5 rounded-full mb-1">
+                  🐰 ร้านตลาดนัดหนูน้อย
+                </div>
+                <div class="text-6xl my-1 animate-float">${item.emoji}</div>
+                <h2 class="text-xl sm:text-2xl font-bold text-slate-900">${item.name}</h2>
+                <div class="mt-2 bg-amber-300 border-4 border-amber-500 rounded-2xl px-5 py-1 shadow-md">
+                  <span class="text-xs font-bold text-amber-900 block leading-none">ราคา</span>
+                  <span class="text-2xl sm:text-3xl font-extrabold text-amber-950">${item.price} บาท</span>
+                </div>
+                <p class="text-xs text-slate-600 mt-2">💡 ตัวช่วย: ${item.tip}</p>
+              </div>
+
+              <!-- Right: Payment Tray -->
+              <div class="glass-card border-4 ${diff === 0 ? 'border-emerald-400 bg-emerald-50/90' : 'border-sky-300'} rounded-[1.75rem] p-4 flex flex-col justify-between shadow-xl">
+                <div>
+                  <div class="flex items-center justify-between mb-1.5">
+                    <h3 class="font-bold text-base sm:text-lg text-sky-900">📥 ถาดจ่ายเงินของหนู</h3>
+                    <span class="font-extrabold text-lg sm:text-xl ${diff === 0 ? 'text-emerald-600' : diff < 0 ? 'text-rose-600' : 'text-sky-700'}">
+                      ${trayTotal} / ${item.price} บาท
+                    </span>
+                  </div>
+
+                  <!-- Progress visual bar -->
+                  <div class="w-full h-3 bg-slate-200 rounded-full overflow-hidden mb-1.5">
+                    <div class="h-full transition-all duration-300 rounded-full ${diff === 0 ? 'bg-emerald-500' : diff < 0 ? 'bg-rose-500' : 'bg-sky-500'}" style="width: ${pct}%"></div>
+                  </div>
+                  <div class="text-xs sm:text-sm text-center mb-2 min-h-[20px]">${statusBadge}</div>
+
+                  <!-- Money currently placed in tray -->
+                  <div class="min-h-[84px] bg-white/85 border-2 border-dashed border-sky-300 rounded-2xl p-2 flex flex-wrap items-center justify-center gap-1.5">
+                    ${state.trayMoney.length === 0
+                      ? `<span class="text-slate-400 text-xs sm:text-sm font-medium">ยังไม่มีเงินในถาด... หยิบเงินด้านล่างได้เลย!</span>`
+                      : state.trayMoney.map(m => `
+                          <button onclick="removeMoneyFromTray('${m.id}')" title="แตะเพื่อหยิบออก"
+                            class="motion-target hover:scale-105 transition-transform p-1 rounded-xl bg-sky-50 border border-sky-200">
+                            ${getMoneySVG(m.type, m.value, 'sm')}
+                          </button>
+                        `).join('')
+                    }
+                  </div>
+                </div>
+
+                <!-- Tray Actions -->
+                <div class="flex gap-2 mt-3">
+                  <button onclick="clearTray()" class="motion-target btn-3d bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold px-3.5 py-2 rounded-2xl text-sm">
+                    🗑️ ล้างถาด
+                  </button>
+                  <button onclick="submitExactPayment()" class="motion-target btn-3d flex-1 font-bold py-2 px-4 rounded-2xl text-base border-2
+                    ${diff === 0
+                      ? 'bg-emerald-500 hover:bg-emerald-400 text-white border-emerald-200 animate-pulse'
+                      : 'bg-sky-500 hover:bg-sky-400 text-white border-sky-200'}">
+                    ✅ จ่ายเงินเลย!
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Child's Wallet (Selectable Coins & Notes) -->
+            <div class="glass-card border-4 border-amber-300 rounded-[1.75rem] px-4 py-3 shadow-lg">
+              <h3 class="font-bold text-sm sm:text-base text-amber-900 mb-2 text-center">
+                👛 กระเป๋าเงินของหนู (แตะ หรือ ชี้มือแล้วกำมือ ✊ เพื่อหยิบใส่ถาด!)
+              </h3>
+              <div class="flex flex-wrap items-center justify-center gap-2.5">
+                ${item.availableMoney.map(val => {
+                  const type = val <= 10 ? 'coin' : 'note';
+                  return `
+                    <button onclick="addMoneyToTray('${type}', ${val})"
+                      class="motion-target btn-3d bg-white hover:bg-amber-50 border-3 border-amber-200 hover:border-amber-400 rounded-2xl px-3 py-2 flex flex-col items-center gap-1 min-w-[88px]">
+                      ${getMoneySVG(type, val, 'sm')}
+                      <span class="font-bold text-xs sm:text-sm text-slate-800">+ ${val} บาท</span>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          </div>
+        `;
+      } else {
+        // Mode 4.2: Change Practice (รับเงินทอน)
+        const sc = CHANGE_SCENARIOS[state.changeIdx];
+        const totalBlocks = sc.paidValue / sc.visualUnit;
+        const spentBlocks = sc.price / sc.visualUnit;
+
+        // Visual counting helper blocks so 5-6 year olds can count change visually!
+        const blocksHtml = Array.from({ length: totalBlocks }, (_, idx) => {
+          const isSpent = idx < spentBlocks;
+          return `
+            <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-lg flex items-center justify-center font-bold text-xs border-2 transition-all
+              ${isSpent
+                ? 'bg-rose-100 border-rose-300 text-rose-400 line-through opacity-75'
+                : 'bg-emerald-200 border-emerald-500 text-emerald-900 shadow-sm scale-105'}">
+              ${sc.visualUnit}฿
+            </div>
+          `;
+        }).join('');
+
+        stage.innerHTML = `
+          <div id="stageFitWrapper" class="flex flex-col gap-3">
+            <!-- Sub-mode switcher -->
+            <div class="glass-card border-3 border-sky-300 rounded-2xl px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap gap-2">
+                <button onclick="switchShopMode('exact')" class="motion-target btn-3d px-3.5 py-1.5 rounded-2xl text-xs sm:text-sm font-bold bg-white text-sky-800 border-2 border-sky-300">
+                  🛍️ 4.1 จ่ายเงินให้พอดี
+                </button>
+                <button onclick="switchShopMode('change')" class="motion-target btn-3d px-3.5 py-1.5 rounded-2xl text-xs sm:text-sm font-bold bg-emerald-500 text-white border-2 border-emerald-200">
+                  🪙 4.2 ฝึกคิดเงินทอน
+                </button>
+              </div>
+              <span class="bg-emerald-100 text-emerald-900 font-bold text-xs sm:text-sm px-3 py-1 rounded-full">
+                โจทย์เงินทอนข้อที่ ${state.changeIdx + 1} / ${CHANGE_SCENARIOS.length}
+              </span>
+            </div>
+
+            <!-- Scenario Story Card -->
+            <div class="glass-card border-4 border-emerald-300 rounded-[1.75rem] p-4 shadow-xl">
+              <h2 class="text-lg sm:text-xl font-bold text-center text-emerald-950 mb-3">
+                หนูซื้อ <span class="text-pink-600">${sc.item}</span> ราคา <b>${sc.price} บาท</b> โดยจ่ายด้วยเงิน <b>${sc.paidValue} บาท</b> จะได้รับเงินทอนกี่บาทเอ่ย?
+              </h2>
+
+              <!-- Visual Equation: Paid - Price = ? -->
+              <div class="flex flex-wrap items-center justify-center gap-3 sm:gap-5 bg-white/85 rounded-2xl p-3 border-2 border-emerald-200 mb-3">
+                <div class="flex flex-col items-center">
+                  <span class="text-xs font-bold text-slate-500 mb-0.5">เงินที่จ่ายไป</span>
+                  ${getMoneySVG(sc.paidType, sc.paidValue, 'sm')}
+                  <span class="font-bold text-sm text-slate-800 mt-0.5">${sc.paidValue} บาท</span>
+                </div>
+
+                <div class="text-2xl font-black text-rose-500">➖</div>
+
+                <div class="flex flex-col items-center bg-pink-50 px-3.5 py-1.5 rounded-2xl border-2 border-pink-200">
+                  <span class="text-xs font-bold text-pink-700">ราคาสินค้า</span>
+                  <span class="text-3xl">${sc.emoji}</span>
+                  <span class="font-bold text-sm text-pink-900">${sc.price} บาท</span>
+                </div>
+
+                <div class="text-2xl font-black text-emerald-600">🟰</div>
+
+                <div class="flex flex-col items-center bg-emerald-100 px-4 py-2 rounded-2xl border-3 border-emerald-400">
+                  <span class="text-xs font-bold text-emerald-800">เงินทอน</span>
+                  <span class="text-2xl font-black text-emerald-700">? บาท</span>
+                </div>
+              </div>
+
+              <!-- Counting Blocks Helper for 5-6 year olds -->
+              <div class="bg-amber-50/90 border-2 border-amber-200 rounded-2xl p-2.5 text-center">
+                <p class="text-xs font-bold text-amber-900 mb-1.5">
+                  🔢 ตัวช่วยนับเงินทอน: ช่องสีชมพูคือค่าของ (${sc.price} บาท) • ลองนับช่องสีเขียวที่เหลือดูสิ!
+                </p>
+                <div class="flex flex-wrap justify-center gap-1.5">
+                  ${blocksHtml}
+                </div>
+              </div>
+            </div>
+
+            <!-- 3 Change Choice Trays -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+              ${sc.choices.map((ch, idx) => `
+                <button id="changeChoice_${idx}" onclick="answerChangeQuiz(${idx})"
+                  class="motion-target btn-3d glass-card border-4 border-white hover:border-emerald-400 rounded-[1.75rem] p-3.5 flex flex-col items-center justify-center gap-2 min-h-[130px]">
+                  <div class="flex flex-wrap items-center justify-center gap-2">
+                    ${ch.money.map(m => getMoneySVG(m.type, m.value, 'sm')).join('')}
+                  </div>
+                  <span class="bg-emerald-100 text-emerald-900 font-extrabold text-lg px-4 py-0.5 rounded-full border border-emerald-300">
+                    ทอน ${ch.amount} บาท
+                  </span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }
+      fitStageToViewport();
+    }
+
+    function switchShopMode(mode) {
+      playSFX('pop');
+      state.shopMode = mode;
+      state.trayMoney = [];
+      state.changeLocked = false;
+      renderShopStation();
+      if (mode === 'exact') {
+        const item = EXACT_SHOP_ITEMS[state.exactIdx];
+        speakThai(`มาซื้อ ${item.name} ราคา ${item.price} บาทกันเถอะ หยิบเงินใส่ถาดให้พอดีนะจ๊ะ!`);
+      } else {
+        const sc = CHANGE_SCENARIOS[state.changeIdx];
+        speakThai(`ซื้อ ${sc.item} ราคา ${sc.price} บาท จ่ายเงิน ${sc.paidValue} บาท ต้องได้รับเงินทอนกี่บาทเอ่ย?`);
+      }
+    }
+
+    function addMoneyToTray(type, value) {
+      playSFX(type === 'coin' ? 'coin' : 'paper');
+      if (state.trayMoney.length >= 12) {
+        showToast('ถาดเต็มแล้วจ้า ลองหยิบเหรียญใหญ่ขึ้นหรือล้างถาดดูนะ!');
+        return;
+      }
+      state.trayMoney.push({
+        id: 'm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        type,
+        value
+      });
+      renderShopStation();
+    }
+
+    function removeMoneyFromTray(id) {
+      playSFX('pop');
+      state.trayMoney = state.trayMoney.filter(m => m.id !== id);
+      renderShopStation();
+    }
+
+    function clearTray() {
+      playSFX('pop');
+      state.trayMoney = [];
+      renderShopStation();
+    }
+
+    function submitExactPayment() {
+      const item = EXACT_SHOP_ITEMS[state.exactIdx];
+      const trayTotal = state.trayMoney.reduce((sum, m) => sum + m.value, 0);
+
+      if (trayTotal === item.price) {
+        playSFX('success');
+        launchConfetti(45);
+        showToast(`ซื้อ ${item.name} สำเร็จ! จ่ายเงินพอดีเป๊ะเลย 🎉`);
+        speakThai(`เก่งมากเลยจ้า! จ่ายเงิน ${item.price} บาทพอดีเป๊ะ รับ${item.name}ไปเลย!`);
+
+        setTimeout(() => {
+          state.trayMoney = [];
+          if (state.exactIdx + 1 < EXACT_SHOP_ITEMS.length) {
+            state.exactIdx++;
+            renderShopStation();
+            const nextItem = EXACT_SHOP_ITEMS[state.exactIdx];
+            speakThai(`ชิ้นต่อไป ${nextItem.name} ราคา ${nextItem.price} บาทจ้า!`);
+          } else {
+            // Finished exact pay -> transition smoothly to Change Practice!
+            state.exactIdx = 0;
+            state.shopMode = 'change';
+            state.changeIdx = 0;
+            renderShopStation();
+            showToast('เก่งมาก! ต่อไปเรามาฝึกคิดเงินทอนกันนะ 🪙');
+            const sc = CHANGE_SCENARIOS[0];
+            speakThai(`ยอดเยี่ยมมาก! ต่อไปมาฝึกคิดเงินทอนกันนะ ซื้อ${sc.item} ราคา ${sc.price} บาท จ่าย ${sc.paidValue} บาท ได้เงินทอนกี่บาทเอ่ย?`);
+          }
+        }, 1400);
+      } else if (trayTotal < item.price) {
+        playSFX('oops');
+        const lack = item.price - trayTotal;
+        const msg = `เงินยังไม่พอนะจ๊ะ ขาดอีก ${lack} บาท ลองหยิบเพิ่มดูสิ!`;
+        showToast(msg);
+        speakThai(msg);
+      } else {
+        playSFX('oops');
+        const over = trayTotal - item.price;
+        const msg = `เงินเกินมา ${over} บาทจ้า ลองแตะเงินในถาดเพื่อหยิบออกนะ!`;
+        showToast(msg);
+        speakThai(msg);
+      }
+    }
+
+    function answerChangeQuiz(choiceIdx) {
+      if (state.changeLocked) return;
+      const sc = CHANGE_SCENARIOS[state.changeIdx];
+      const chosen = sc.choices[choiceIdx];
+      const btn = document.getElementById('changeChoice_' + choiceIdx);
+
+      if (chosen.amount === sc.correctChange) {
+        state.changeLocked = true;
+        playSFX('success');
+        launchConfetti(45);
+        if (btn) btn.classList.add('border-emerald-500', 'bg-emerald-100');
+        showToast(sc.explanation);
+        speakThai('ถูกต้องเลยจ้า! ' + sc.explanation);
+
+        setTimeout(() => {
+          state.changeLocked = false;
+          if (state.changeIdx + 1 < CHANGE_SCENARIOS.length) {
+            state.changeIdx++;
+            renderShopStation();
+            const nextSc = CHANGE_SCENARIOS[state.changeIdx];
+            speakThai(`ข้อต่อไป ซื้อ${nextSc.item} ราคา ${nextSc.price} บาท จ่ายเงิน ${nextSc.paidValue} บาท ต้องได้รับเงินทอนกี่บาทจ๊ะ?`);
+          } else {
+            state.changeIdx = 0;
+            showCelebration(
+              'หนูน้อยนักช้อปตัวจริง!',
+              'หนูเก่งทั้งการจ่ายเงินให้พอดี และการคิดเงินทอนเลยจ้า นำไปใช้ในชีวิตประจำวันได้เลย!',
+              'shop',
+              3,
+              'home'
+            );
+          }
+        }, 1600);
+      } else {
+        playSFX('oops');
+        if (btn) {
+          btn.classList.add('animate-wobble', 'border-rose-400', 'bg-rose-50');
+          setTimeout(() => btn.classList.remove('animate-wobble', 'border-rose-400', 'bg-rose-50'), 600);
+        }
+        const msg = `ยังไม่ใช่ ${chosen.amount} บาทนะจ๊ะ ลองนับช่องสีเขียวที่เหลือด้านบนดูสิ!`;
+        showToast(msg);
+        speakThai(msg);
+      }
+    }
+
+    /* =========================================================================
+       12. RESPONSIVE CANVAS SIZING & WINDOW INITIALIZATION
+       ========================================================================= */
+
+    /**
+     * Auto-fit active game stage into desktop viewport height so no vertical scrolling is needed
+     */
+    function fitStageToViewport() {
+      const stage = document.getElementById('mainStage');
+      const wrapper = document.getElementById('stageFitWrapper');
+      if (!stage || !wrapper) return;
+
+      // Reset transform first to measure natural content height
+      wrapper.style.transform = '';
+      wrapper.style.marginBottom = '';
+
+      if (window.innerWidth < 1024) return; // Allow normal scroll on mobile/tablet portrait
+
+      requestAnimationFrame(() => {
+        const availH = stage.clientHeight - 8;
+        const contentH = wrapper.scrollHeight;
+        if (availH > 0 && contentH > availH) {
+          const scale = Math.max(0.68, availH / contentH);
+          wrapper.style.transform = `scale(${scale.toFixed(3)})`;
+          // Compensate layout height so flex centering stays visually balanced
+          wrapper.style.marginBottom = `-${Math.round(contentH * (1 - scale))}px`;
+        }
+      });
+    }
+
+    function resizeOverlayCanvases() {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const sc = document.getElementById('motionSparkleCanvas');
+      const cc = document.getElementById('confettiCanvas');
+      if (sc) { sc.width = vw; sc.height = vh; }
+      if (cc) { cc.width = vw; cc.height = vh; }
+      fitStageToViewport();
+    }
+
+    /* =========================================================================
+       13. MOBILE QR CODE GENERATOR MODAL (FOR SCANNING ON PHONES/TABLETS)
+       ========================================================================= */
+
+    let qrDebounceTimer = null;
+
+    function isShareablePublicUrl(url) {
+      if (!url) return false;
+      return /^https?:\/\//i.test(url) && !/usercontent\.goog|localhost|127\.0\.0\.1|^blob:/i.test(url);
+    }
+
+    function openQrModal() {
+      playSFX('pop');
+      const modal = document.getElementById('qrModal');
+      const input = document.getElementById('qrUrlInput');
+      const statusEl = document.getElementById('qrStatusText');
+      const hintEl = document.getElementById('qrPreviewHint');
+      const currentHref = window.location.href;
+
+      modal.classList.remove('hidden');
+
+      if (isShareablePublicUrl(currentHref)) {
+        if (!input.value.trim()) input.value = currentHref;
+        statusEl.textContent = '✅ ใช้กล้องมือถือสแกน QR Code ด้านล่างเพื่อเปิดเล่นได้ทันที!';
+        statusEl.className = 'text-xs sm:text-sm text-emerald-700 font-bold mb-3';
+        hintEl.classList.add('hidden');
+        generateQrFromInput();
+      } else {
+        statusEl.textContent = 'ตอนนี้เปิดอยู่ในหน้าต่างพรีวิว ให้นำลิงก์ที่แชร์หรืออัปโหลดแล้วมาวางด้านล่างเพื่อสร้าง QR Code จ้า';
+        statusEl.className = 'text-xs sm:text-sm text-amber-800 font-semibold mb-3';
+        hintEl.classList.remove('hidden');
+        if (input.value.trim()) {
+          generateQrFromInput();
+        } else {
+          renderQrPlaceholder();
+        }
+      }
+    }
+
+    function closeQrModal() {
+      playSFX('pop');
+      document.getElementById('qrModal').classList.add('hidden');
+    }
+
+    function renderQrPlaceholder() {
+      const container = document.getElementById('qrCodeContainer');
+      const caption = document.getElementById('qrCaption');
+      const dlBtn = document.getElementById('btnDownloadQr');
+      container.innerHTML = `
+        <div class="flex flex-col items-center justify-center text-center p-2 text-slate-400">
+          <span class="text-4xl mb-1.5">📱</span>
+          <span class="text-xs font-bold text-slate-500">วางลิงก์เว็บเกมในช่องด้านล่าง</span>
+          <span class="text-[11px] text-slate-400">QR Code จะปรากฏที่นี่ทันที</span>
+        </div>
+      `;
+      caption.textContent = '';
+      if (dlBtn) dlBtn.disabled = true;
+    }
+
+    function scheduleQrUpdate() {
+      clearTimeout(qrDebounceTimer);
+      qrDebounceTimer = setTimeout(() => generateQrFromInput(true), 250);
+    }
+
+    function generateQrFromInput(silent = false) {
+      const input = document.getElementById('qrUrlInput');
+      const container = document.getElementById('qrCodeContainer');
+      const caption = document.getElementById('qrCaption');
+      const dlBtn = document.getElementById('btnDownloadQr');
+      let url = (input.value || '').trim();
+
+      if (!url) {
+        renderQrPlaceholder();
+        if (!silent) showToast('กรุณาวางลิงก์เว็บก่อนสร้าง QR Code นะจ๊ะ 🔗');
+        return;
+      }
+
+      // Auto-prepend https:// if user enters a domain without protocol
+      if (!/^https?:\/\//i.test(url)) {
+        url = 'https://' + url;
+      }
+
+      container.innerHTML = '';
+      try {
+        if (typeof QRCode !== 'undefined') {
+          new QRCode(container, {
+            text: url,
+            width: 184,
+            height: 184,
+            colorDark: '#1e1b4b',
+            colorLight: '#ffffff',
+            correctLevel: QRCode.CorrectLevel.M
+          });
+        } else {
+          // Fallback image QR if library blocked
+          const img = document.createElement('img');
+          img.src = `https://api.qrserver.com/v1/create-qr-code/?size=184x184&data=${encodeURIComponent(url)}`;
+          img.alt = 'QR Code สำหรับเล่นบนมือถือ';
+          img.className = 'w-[184px] h-[184px] rounded-lg';
+          container.appendChild(img);
+        }
+
+        caption.textContent = url.length > 52 ? url.slice(0, 52) + '...' : url;
+        if (dlBtn) dlBtn.disabled = false;
+        if (!silent) {
+          playSFX('success');
+          showToast('สร้าง QR Code เรียบร้อย! สแกนด้วยมือถือได้เลย 📱✨');
+        }
+      } catch (err) {
+        renderQrPlaceholder();
+        if (!silent) showToast('ไม่สามารถสร้าง QR Code จากลิงก์นี้ได้ ลองตรวจสอบลิงก์อีกทีนะจ๊ะ');
+      }
+    }
+
+    function copyQrUrl() {
+      const input = document.getElementById('qrUrlInput');
+      const val = (input.value || '').trim();
+      if (!val) {
+        showToast('ยังไม่มีลิงก์ให้คัดลอกจ้า กรุณาวางลิงก์ก่อนนะ 🔗');
+        return;
+      }
+      try {
+        const temp = document.createElement('textarea');
+        temp.value = /^https?:\/\//i.test(val) ? val : 'https://' + val;
+        temp.style.position = 'fixed';
+        temp.style.opacity = '0';
+        document.body.appendChild(temp);
+        temp.select();
+        document.execCommand('copy');
+        document.body.removeChild(temp);
+        playSFX('pop');
+        showToast('คัดลอกลิงก์เรียบร้อยแล้ว 📋✨');
+      } catch (e) {
+        showToast('ไม่สามารถคัดลอกได้ กรุณาคัดลอกจากช่องข้อความโดยตรงจ้า');
+      }
+    }
+
+    function downloadQrPng() {
+      const container = document.getElementById('qrCodeContainer');
+      const qrCanvas = container.querySelector('canvas');
+      if (!qrCanvas) {
+        showToast('กรุณาสร้าง QR Code ให้เรียบร้อยก่อนบันทึกรูปนะจ๊ะ 📱');
+        return;
+      }
+
+      try {
+        // Compose a neat printable QR card PNG with Thai title
+        const card = document.createElement('canvas');
+        card.width = 360;
+        card.height = 440;
+        const ctx = card.getContext('2d');
+
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, card.width, card.height);
+
+        ctx.strokeStyle = '#818cf8';
+        ctx.lineWidth = 10;
+        ctx.strokeRect(10, 10, card.width - 20, card.height - 20);
+
+        ctx.fillStyle = '#1e1b4b';
+        ctx.font = 'bold 24px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('บทเรียน ค่าของเงินไทย', card.width / 2, 56);
+
+        ctx.fillStyle = '#4f46e5';
+        ctx.font = 'bold 15px sans-serif';
+        ctx.fillText('สแกน QR Code เพื่อเล่นบนมือถือ', card.width / 2, 84);
+
+        ctx.drawImage(qrCanvas, (card.width - 240) / 2, 106, 240, 240);
+
+        ctx.fillStyle = '#475569';
+        ctx.font = '14px sans-serif';
+        ctx.fillText('สำหรับเด็กอายุ 5-6 ปี (รองรับเซ็นเซอร์มือ)', card.width / 2, 386);
+
+        const link = document.createElement('a');
+        link.download = 'qr-thai-money-game.png';
+        link.href = card.toDataURL('image/png');
+        link.click();
+        playSFX('success');
+        showToast('บันทึกรูป QR Code (PNG) เรียบร้อยแล้ว! 💾');
+      } catch (e) {
+        showToast('ไม่สามารถบันทึกรูปได้ กรุณาแคปหน้าจอ QR Code แทนนะจ๊ะ');
+      }
+    }
+
+    function downloadGameHtml() {
+      try {
+        const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+        const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'thai-money-interactive.html';
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        playSFX('success');
+        showToast('ดาวน์โหลดไฟล์เกมเรียบร้อย! นำไปฝากเว็บฟรีแล้ววางลิงก์สร้าง QR ได้เลย 📥');
+      } catch (e) {
+        showToast('ไม่สามารถดาวน์โหลดไฟล์ได้ในหน้าต่างนี้ กรุณาคัดลอกโค้ดจากหน้าแก้ไขแทนจ้า');
+      }
+    }
+
+    window.addEventListener('resize', resizeOverlayCanvases);
+
+    // Preload speech synthesis voices when available
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.onvoiceschanged = () => {
+        window.speechSynthesis.getVoices();
+      };
+    }
+
+    window.onload = function () {
+      resizeOverlayCanvases();
+      updateStarCounter();
+      renderHome();
+      // Store initial welcome narration for the repeat button
+      state.lastSpokenText = 'สวัสดีจ้า! มาเรียนรู้ค่าของเงินไทยกับพี่หมูกระปุกกันเถอะ เลือกด่านที่อยากเล่นได้เลยนะจ๊ะ';
+    };
+  </script>
+</body>
+</html>
